@@ -629,8 +629,7 @@ export default function App(){
     return <div className="wrap">
       <img className="hero" src="/hero.jpg" alt="ช่างอาคารสุพรีม" />
       <div className="card" style={{textAlign:'center'}}><h2 style={{margin:'6px 0'}}>อาคารสุพรีม</h2><p className="small">ตรวจเช็คระบบอาคาร • ถ่ายรูปแนบฟอร์มได้จริง (ต้องเปิดผ่าน https)</p>
-      {!hasSupabase && <div className="okbox">โหมดทดลอง: ใช้ <b>admin / 1234</b> ได้เลย ตั้งค่าลิงก์ Google Sheets แล้ว จะใช้บันทึกข้อมูลจริงได้</div>}
-      {sheetsConfigured ? <div className="okbox">เชื่อม Google Sheets แล้ว • สมัครสมาชิกและบันทึกข้อมูลลง Sheets ได้</div> : <div className="okbox">ยังไม่ได้ใส่ลิงก์ Google Sheets</div>}
+      {sheetsConfigured ? <div className="okbox">เชื่อม Google Sheets แล้ว • สมัครสมาชิกและอัปโหลดรูปขึ้น Cloud ได้</div> : <div className="okbox">ยังไม่ได้ใส่ลิงก์ Google Sheets — บันทึกไว้ในเครื่องก่อน</div>}
       {highlightMachine && <div className="okbox">📷 สแกน QR มา: <b>{highlightMachine}</b> — ล็อกอินเสร็จจะเด้งไปฟอร์มเครื่องนั้นเลย</div>}
       </div>
       <div className="card">
