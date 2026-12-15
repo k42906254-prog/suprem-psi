@@ -15,7 +15,7 @@
 //  1 เครื่อง = 1 รูป / Code+เบอร์เครื่องล็อคจาก QR / ไม่มีปุ่มเพิ่มแถว
 // ============================================================
 import { useEffect, useMemo, useRef, useState } from 'react'
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbzmDEsnJJnt7wYHVoly-0E627fL7k0tGL75WuRkbVCb1E8viMWLtptqLPFsFB7yLDXm/exec'
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwpxmTbU7cZWn55S0tjxveDdbc-iPxyX-IwlRBxiKa-4_Ug9zRzbYB7A4vCCD60ZXIF/exec'
 const hasSupabase = false
 const hasSheets = true
 // ---------- Google Sheets API (Apps Script) ----------
