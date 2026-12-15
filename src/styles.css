@@ -88,3 +88,17 @@ body .filters .field{margin:6px 0}
 body .record{border-left:5px solid var(--green)}
 body .record.has-bad{border-left-color:var(--red)}
 body .cleanup summary{cursor:pointer;font-weight:700;color:var(--red)}
+/* full width, chart on the right */
+body .wrap:not(.login){max-width:none;padding-left:clamp(12px,2vw,32px);padding-right:clamp(12px,2vw,32px)}
+body .home-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,32%);gap:20px;align-items:start}
+body .home-grid .progress{margin-top:14px}
+body .home-grid .progress-body{display:block}
+body .home-grid .bar{height:16px}
+body .legend{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0;font-size:.8rem}
+body .legend span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--c)}
+body .full{--c:#149954}body .part{--c:#f08c00}body .none{--c:#d6202f}body .doing{--c:#2563eb}body .wait{--c:#aab3c2}
+body .bars .bar{background:color-mix(in srgb,var(--c) 22%,#fff)}
+body .bars .bar i{background:var(--c)}
+body .bars .bar-label b{color:var(--c)}
+body .bars .wait .bar-label b{color:var(--muted)}
+@media(max-width:900px){body .home-grid{display:block}}

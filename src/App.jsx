@@ -398,7 +398,9 @@ function BottomNav({view, setView, admin}){
 
 // ---------- กราฟความคืบหน้าเดือนนี้ ----------
 function Progress({records}){
-  const month = nowDateTimeLocal().slice(0,7)
+  const now = nowDateTimeLocal().slice(0,7)
+  const [month,setMonth] = useState(now)
+  const status = (n,total) => n>=total ? 'full' : month<now ? (n ? 'part' : 'none') : (n ? 'doing' : 'wait')
   const done = new Set()
   records.filter(r=>String(r.date||'').startsWith(month)).forEach(r=>{
     const d = r.data||{}
@@ -411,15 +413,17 @@ function Progress({records}){
     return {key:s.key, name:s.name, n, total:items.length}
   })
   const n = bars.reduce((a,b)=>a+b.n,0), total = ALL_QR_ITEMS.length
-  const pct = total ? Math.floor(n*100/total) : 0
+  const pct = total ? (n && n*100/total<10 ? (n*100/total).toFixed(1) : Math.floor(n*100/total)) : 0
   return <section className="card progress">
-    <h2>ความคืบหน้าเดือนนี้</h2>
+    <h2>ความคืบหน้าของงาน</h2>
+    <input type="month" aria-label="เลือกเดือน" value={month} max={now} onChange={e=>setMonth(e.target.value||now)} />
+    <div className="legend"><span className="full">ครบแล้ว</span>{month<now ? <><span className="part">ไม่ครบ</span><span className="none">ไม่ได้ตรวจ</span></> : <><span className="doing">กำลังตรวจ</span><span className="wait">ยังไม่เริ่ม</span></>}</div>
     <div className="progress-body">
       <div>
         <div className="donut" role="img" aria-label={`ตรวจแล้ว ${pct}%`} style={{background:`conic-gradient(var(--green) ${n*360/(total||1)}deg, #e6eaf0 0)`}}><div><b>{pct}%</b>ตรวจแล้ว</div></div>
         <p className="small">ตรวจแล้ว {n} จาก {total} จุด<br/>คงเหลือ {total-n} จุด</p>
       </div>
-      <div className="bars">{bars.map(b=><div key={b.key}>
+      <div className="bars">{bars.map(b=><div key={b.key} className={status(b.n,b.total)}>
         <div className="bar-label"><span>{b.name}</span><b>{b.n}/{b.total}</b></div>
         <div className="bar"><i style={{width:`${b.total ? b.n*100/b.total : 0}%`}} /></div>
       </div>)}</div>
@@ -903,6 +907,7 @@ export default function App(){
     }
     return <div className="wrap">
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><div><b>อาคารสุพรีม</b><div className="small">{user?.name||user?.email} • {hasSheets?'เชื่อม Cloud แล้ว':'โหมดทดลอง'}</div></div><button className="btn btn-ghost" onClick={async()=>{ setUser(null); setView('login') }}>ออกจากระบบ</button></div>
+      <div className="home-grid"><div>
       <section className="summary">
         <h1>ภาพรวมการตรวจเช็ค</h1>
         <div className="stats">
@@ -910,9 +915,7 @@ export default function App(){
           <button onClick={()=>{ setFilterResult('ok'); setView('history') }}><b className="good">{totalOk}</b>ข้อที่ปกติ</button>
           <button onClick={()=>{ setFilterResult('bad'); setView('history') }}><b className="danger">{totalBad}</b>ข้อที่ไม่ปกติ</button>
         </div>
-        <button className="btn btn-ghost" onClick={()=>setView('qr')}>📷 QR Code ทั้งหมด {ALL_QR_ITEMS.length} ใบ</button>
       </section>
-      <Progress records={records} />
       <h2>เลือกระบบที่จะตรวจ</h2>
       <input ref={qrFileRef} type="file" accept="image/*" capture="environment" style={{position:'absolute',opacity:0,width:1,height:1,pointerEvents:'none'}} onChange={handleQrPhoto} />
       <div className="systems">
@@ -924,9 +927,11 @@ export default function App(){
             <span className="system-icon">{icon}</span>
             <span><b>{s.no}. {s.name}</b><span className="small">{s.desc}</span><span className="small">บันทึกแล้ว {n} ครั้ง</span></span>
           </button>
-          <button className="btn btn-line" onClick={()=>{ setQrFilter(s.key); setView('qr') }}>QR</button>
         </div>
       })}
+      </div>
+      </div>
+      <Progress records={records} />
       </div>
       {false && <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.85)',zIndex:300,display:'flex',alignItems:'center',justifyContent:'center',padding:12}}><div className="card" style={{maxWidth:480,width:'100%',margin:0}}>
         <h3 style={{margin:'4px 0'}}>📷 สแกน QR ด้วยแอปกล้องโทรศัพท์</h3>
