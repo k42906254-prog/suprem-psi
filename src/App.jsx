@@ -50,6 +50,7 @@ async function sheetUploadPhoto(file){
   } catch { return '' }
 }
 import * as XLSX from 'xlsx'
+import './styles.css'
 
 const todayISO = () => new Date().toISOString().slice(0,10)
 const nowDateTimeLocal = () => { const d = new Date(); const off = d.getTimezoneOffset(); const local = new Date(d.getTime() - off*60000); return local.toISOString().slice(0,16) }
@@ -390,9 +391,20 @@ function SigPad({value, onChange, label}){
   return <div className="field"><label>{label}</label><canvas ref={ref} width={720} height={260} style={{width:'100%',height:110,border:'1px solid #e2e8f0',borderRadius:10,background:'#fff',touchAction:'none'}} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerLeave={end} /><button type="button" className="btn btn-ghost" style={{marginTop:6}} onClick={()=>{ const c=ref.current; c.getContext('2d').clearRect(0,0,720,260); onChange('') }}>ล้างลายเซ็น</button></div>
 }
 
+function BottomNav({view, setView, admin}){
+  const items = [['dashboard','🏠','หน้าหลัก'],['pending','⏳','รออนุมัติ'], ...(admin ? [['qr','📷','QR Code'],['history','📁','ประวัติ']] : [])]
+  return <nav className="nav">{items.map(([k,icon,text])=><button key={k} className={view===k?'active':''} onClick={()=>setView(k)}><span>{icon}</span>{text}</button>)}</nav>
+}
+
 // ---------- 4. App หลัก ----------
 export default function App(){
   const [user,setUser] = useState(null)
+  useEffect(()=>{
+    document.querySelectorAll('.tablewrap table').forEach(t=>{
+      const heads = [...t.querySelectorAll('thead th')].map(h=>h.textContent)
+      t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>td.setAttribute('data-label', heads[i]||'')))
+    })
+  })
   const canSeeLeadAndSig = user?.role==='admin'
   const [leadChecker,setLeadChecker] = useState('กวิน')
   const [selectedIds,setSelectedIds] = useState([])
@@ -837,7 +849,7 @@ export default function App(){
         })}
       </div>
       {filteredQr.length===0 && <div className="card">ไม่เจอเบอร์เครื่องที่ค้นหา</div>}
-      <div className="nav"><button onClick={()=>setView('dashboard')}>🏠 หน้าหลัก</button><button onClick={()=>setView('pending')}>⏳ รออนุมัติ</button>{user?.role==='admin' && <button onClick={()=>setView('qr')}>📷 QR Code (แอดมิน)</button>}{user?.role==='admin' && <button onClick={()=>setView('history')}>📁 ประวัติ (แอดมิน)</button>}</div>
+      <BottomNav view={view} setView={setView} admin={user?.role==='admin'} />
     </div>
   }
 
@@ -853,20 +865,35 @@ export default function App(){
         <div className="card"><b>📄 เอกสารที่รออนุมัติ ({myPending.length} งาน)</b><div className="small">เห็นเฉพาะงานของตัวเองที่ส่งไปแล้ว รอกวินอนุมัติ</div></div>
         {myPending.length===0 && <div className="card">ยังไม่มีเอกสารรออนุมัติ — สแกน QR ที่หน้าเครื่องเพื่อเริ่มตรวจงานได้เลย</div>}
         {myPending.map(r=><div key={r.id} className="card"><div style={{display:'flex',justifyContent:'space-between'}}><b>{r.system_name||r.system_key}</b><span className="chip">รออนุมัติ</span></div><div className="small">{r.date||''} • ผู้ตรวจ: {r.inspector||''}</div><div style={{marginTop:10}}><button className="btn btn-ghost" style={{width:'100%'}} onClick={()=>{ setDetail(r); setView('pending') }}>ดูรายละเอียด →</button></div></div>)}
-        <div className="nav"><button onClick={()=>setView('dashboard')}>🏠 หน้าหลัก</button><button onClick={()=>setView('pending')}>⏳ รออนุมัติ</button></div>
+        <BottomNav view={view} setView={setView} admin={user?.role==='admin'} />
       </div>
     }
     return <div className="wrap">
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><div><b>อาคารสุพรีม</b><div className="small">{user?.name||user?.email} • {hasSheets?'เชื่อม Cloud แล้ว':'โหมดทดลอง'}</div></div><button className="btn btn-ghost" onClick={async()=>{ setUser(null); setView('login') }}>ออกจากระบบ</button></div>
-      <img className="hero" src="/hero.jpg" alt="" style={{marginTop:10}} />
-      <div className="card"><b>ตรวจเช็คระบบอาคาร</b><div style={{display:'flex',gap:10,marginTop:10}}><div style={{flex:1,background:'#eaf7ef',borderRadius:12,padding:12,textAlign:'center'}}><div style={{fontSize:22,fontWeight:800,color:'#0e8a4d'}}>{totalOk} ✓</div><div className="small">ปกติ</div></div><div style={{flex:1,background:'#fff0f1',borderRadius:12,padding:12,textAlign:'center'}}><div style={{fontSize:22,fontWeight:800,color:'#c8102e'}}>{totalBad} ✗</div><div className="small">ไม่ปกติ</div></div></div>
-      {user?.role==='admin' ? <button className="btn btn-red" style={{width:'100%', marginTop:12}} onClick={()=>setView('qr')}>📷 ดู QR Code ทั้งหมด 1-8 (รวม {ALL_QR_ITEMS.length} ใบ) →</button> : null}
+      <section className="summary">
+        <h1>ภาพรวมการตรวจเช็ค</h1>
+        <div className="stats">
+          <button onClick={()=>setView('pending')}><b className="warn">{records.filter(r=>getStatus(r)==='รออนุมัติ').length}</b>งานรออนุมัติ</button>
+          <button onClick={()=>{ setFilterResult('ok'); setView('history') }}><b className="good">{totalOk}</b>ข้อที่ปกติ</button>
+          <button onClick={()=>{ setFilterResult('bad'); setView('history') }}><b className="danger">{totalBad}</b>ข้อที่ไม่ปกติ</button>
+        </div>
+        <button className="btn btn-ghost" onClick={()=>setView('qr')}>📷 QR Code ทั้งหมด {ALL_QR_ITEMS.length} ใบ</button>
+      </section>
+      <h2>เลือกระบบที่จะตรวจ</h2>
       <input ref={qrFileRef} type="file" accept="image/*" capture="environment" style={{position:'absolute',opacity:0,width:1,height:1,pointerEvents:'none'}} onChange={handleQrPhoto} />
-      </div>
+      <div className="systems">
       {SYSTEMS.map(s=>{
         const n = records.filter(r=>r.system_key===s.key).length
-        return <div key={s.key} className="card" onClick={()=>startSystem(s.key)} style={{cursor:'pointer'}}><div style={{display:'flex',justifyContent:'space-between'}}><b>{s.no}. {s.name}</b><span className="chip">บันทึกแล้ว {n} ครั้ง</span></div><div className="small">{s.desc}</div><div style={{marginTop:10, display:'flex', gap:8}}><button className="btn btn-red" onClick={(e)=>{ e.stopPropagation(); startSystem(s.key) }}>เริ่มตรวจ →</button>{user?.role==='admin' ? <button className="btn btn-line" onClick={(e)=>{ e.stopPropagation(); setQrFilter(s.key); setView('qr') }}>📷 QR หัวข้อนี้</button> : null}</div></div>
+        const icon = {air:'❄️', fan:'🌀', fire:'🧯'}[s.key] || '💧'
+        return <div key={s.key} className="card system">
+          <button className="system-main" onClick={()=>startSystem(s.key)}>
+            <span className="system-icon">{icon}</span>
+            <span><b>{s.no}. {s.name}</b><span className="small">{s.desc}</span><span className="small">บันทึกแล้ว {n} ครั้ง</span></span>
+          </button>
+          <button className="btn btn-line" onClick={()=>{ setQrFilter(s.key); setView('qr') }}>QR</button>
+        </div>
       })}
+      </div>
       {false && <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.85)',zIndex:300,display:'flex',alignItems:'center',justifyContent:'center',padding:12}}><div className="card" style={{maxWidth:480,width:'100%',margin:0}}>
         <h3 style={{margin:'4px 0'}}>📷 สแกน QR ด้วยแอปกล้องโทรศัพท์</h3>
         <p className="small">ไม่ใช้กล้องในแอปแล้ว สแกนด้วยแอปกล้องของเครื่อง สแกนติดชัวร์กว่า</p>
@@ -894,7 +921,7 @@ export default function App(){
         </div>
         <button className="btn btn-ghost" style={{width:'100%',marginTop:8}} onClick={()=>{ setShowScanner(false); stopScanner() }}>ปิดกล้อง</button>
       </div></div>}
-      <div className="nav"><button onClick={()=>setView('dashboard')}>🏠 หน้าหลัก</button><button onClick={()=>setView('pending')}>⏳ รออนุมัติ</button>{user?.role==='admin' && <button onClick={()=>setView('qr')}>📷 QR Code (แอดมิน)</button>}{user?.role==='admin' && <button onClick={()=>{setView('history')}}>📁 ประวัติ (แอดมิน)</button>}</div>
+      <BottomNav view={view} setView={setView} admin={user?.role==='admin'} />
     </div>
   }
 
@@ -948,7 +975,7 @@ export default function App(){
         </div>}
         {user?.role!=='admin' && <p className="small" style={{background:'#f1f5f9',padding:'10px',borderRadius:10}}>งานนี้รอกวิน (หัวหน้าทีมวิศวกรรม) ตรวจสอบและเซ็นอนุมัติ — ช่างไม่ต้องทำอะไรเพิ่มแล้ว</p>}
       </div></div>}
-      <div className="nav"><button onClick={()=>setView('dashboard')}>🏠 หน้าหลัก</button><button onClick={()=>setView('pending')}>⏳ รออนุมัติ</button>{user?.role==='admin' && <button onClick={()=>setView('qr')}>📷 QR Code (แอดมิน)</button>}{user?.role==='admin' && <button onClick={()=>setView('history')}>📁 ประวัติ (แอดมิน)</button>}</div>
+      <BottomNav view={view} setView={setView} admin={user?.role==='admin'} />
     </div>
   }
   async function clearHistory(mode){
@@ -1047,7 +1074,7 @@ export default function App(){
         {getStatus(detail)==='อนุมัติแล้ว' && <p className="small" style={{background:'#dcfce7',padding:'10px',borderRadius:10}}>✅ อนุมัติแล้ว — หัวหน้าตรวจสอบและเซ็นปิดงานเรียบร้อย</p>}
         {detail.data?.note && <p>หมายเหตุรวม: {detail.data.note}</p>}
       </div></div>}
-      <div className="nav"><button onClick={()=>setView('dashboard')}>🏠 หน้าหลัก</button><button onClick={()=>setView('pending')}>⏳ รออนุมัติ</button>{user?.role==='admin' && <button onClick={()=>setView('qr')}>📷 QR Code (แอดมิน)</button>}{user?.role==='admin' && <button onClick={()=>setView('history')}>📁 ประวัติ (แอดมิน)</button>}</div>
+      <BottomNav view={view} setView={setView} admin={user?.role==='admin'} />
     </div>
   }
 
@@ -1149,6 +1176,6 @@ export default function App(){
       <button className="btn btn-red" style={{width:'100%',marginTop:12}} onClick={saveForm}>บันทึกข้อมูล</button>
       <p className="small" style={{textAlign:'center',marginTop:8}}>{hasSheets?'บันทึกเข้า Google Sheets + รูปเข้า Google Drive':'บันทึกเข้า Google Sheets + สำรองในเครื่องนี้ด้วย'} </p>
     </div>
-    <div className="nav"><button onClick={()=>setView('dashboard')}>🏠 หน้าหลัก</button><button onClick={()=>setView('pending')}>⏳ รออนุมัติ</button>{user?.role==='admin' && <button onClick={()=>setView('qr')}>📷 QR Code (แอดมิน)</button>}{user?.role==='admin' && <button onClick={()=>setView('history')}>📁 ประวัติ (แอดมิน)</button>}</div>
+    <BottomNav view={view} setView={setView} admin={user?.role==='admin'} />
   </div>
 }
