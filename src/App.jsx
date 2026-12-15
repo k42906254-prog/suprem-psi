@@ -16,6 +16,8 @@
 // ============================================================
 import { useEffect, useMemo, useRef, useState } from 'react'
 const SHEET_URL = 'https://script.google.com/macros/s/AKfycbxmJtJfhS_07VwIu0JkCzdfAuH2T2K7I1sKEvBGCU8X1RU-Yq90JvNJCJKe7l4grpz1/exec'
+// แปลงวันที่ทุกแบบ (2026-12-15T14:49 / Tue Dec 15 2026 14:49:00 / 2026-12-15) -> 15-12-2026 14:49
+const fmtExportDate = (v) => { if(!v) return ''; const s = String(v).trim(); let y='',mo='',da='',hh='',mi=''; if(s.includes('T')){ const a=s.slice(0,16).split('T'); const d=a[0].split('-'); y=d[0]; mo=d[1]; da=d[2]; const tm=(a[1]||'').split(':'); hh=tm[0]||'00'; mi=tm[1]||'00' } else { const dd = new Date(s); if(isNaN(dd)) return s; y=String(dd.getFullYear()); mo=String(dd.getMonth()+1).padStart(2,'0'); da=String(dd.getDate()).padStart(2,'0'); hh=String(dd.getHours()).padStart(2,'0'); mi=String(dd.getMinutes()).padStart(2,'0') } return `${da}-${mo}-${y} ${hh}:${mi}` }
 const hasSupabase = false
 const hasSheets = true
 // ---------- Google Sheets API (Apps Script) ----------
@@ -831,12 +833,12 @@ export default function App(){
         const d=r.data||{}
         if(d.kind==='cooling'){
           const cRows = d.coolingRows?.length ? d.coolingRows : (d.rows?.length ? d.rows : [{}])
-          cRows.forEach(row=>rows.push({วันที่:r.date, เบอร์เครื่อง:row.machineNo||'', โครงการ:d.project, สถานที่:d.location, รุ่น:d.model, 'จำนวน C/T':d.ctCount, 'Water Flow':d.design?.flow, 'Hot':d.design?.hot, 'Cold':d.design?.cold, 'Wet Bulb':d.design?.wet, Reducer:d.reducer, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), ปกติ:r.ok_count, ไม่ปกติ:r.bad_count, รูป:row.photo_url||row.photoName||'', หมายเหตุ:row.note||d.note}))
-          Object.entries(d.coolingRes||{}).forEach(([label,val])=>rows.push({วันที่:r.date, โครงการ:d.project, รายการ:label, ผล:val, ผู้ตรวจ:r.inspector}))
+          cRows.forEach(row=>rows.push({วันที่:fmtExportDate(r.date), เบอร์เครื่อง:row.machineNo||'', โครงการ:d.project, สถานที่:d.location, รุ่น:d.model, 'จำนวน C/T':d.ctCount, 'Water Flow':d.design?.flow, 'Hot':d.design?.hot, 'Cold':d.design?.cold, 'Wet Bulb':d.design?.wet, Reducer:d.reducer, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), ปกติ:r.ok_count, ไม่ปกติ:r.bad_count, รูป:row.photo_url||row.photoName||'', หมายเหตุ:row.note||d.note}))
+          Object.entries(d.coolingRes||{}).forEach(([label,val])=>rows.push({วันที่:fmtExportDate(r.date), โครงการ:d.project, รายการ:label, ผล:val, ผู้ตรวจ:r.inspector}))
         } else if(d.kind==='fire'){
-          (d.rows||[]).forEach(row=>rows.push({วันที่:r.date, ประจำเดือน:r.month, No:row.no, Description:row.description, Code:row.code, LOCATION:row.location, Room:row.room, 'เกจแรงดัน/น้ำหนัก':row.result||'', 'สายฉีด':row.hose||'', 'สิ่งกีดขวาง':row.obstacle||'', หมายเหตุ:row.note, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), รูป:row.photo_url||row.photoName||''}))
+          (d.rows||[]).forEach(row=>rows.push({วันที่:fmtExportDate(r.date), ประจำเดือน:r.month, No:row.no, Description:row.description, Code:row.code, LOCATION:row.location, Room:row.room, 'เกจแรงดัน/น้ำหนัก':row.result||'', 'สายฉีด':row.hose||'', 'สิ่งกีดขวาง':row.obstacle||'', หมายเหตุ:row.note, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), รูป:row.photo_url||row.photoName||''}))
         } else {
-          (d.rows||[]).forEach(row=>rows.push({วันที่:r.date, เบอร์เครื่อง:row.machineNo, รุ่น:row.model, สถานที่:row.location, KW:row.kw, 'VOLT R':row.voltR, 'VOLT S':row.voltS, 'VOLT T':row.voltT, 'ชุดคอนโทรล':row.control, 'กระแส R':row.ampR, 'กระแส S':row.ampS, 'กระแส T':row.ampT, ความร้อน:row.heat, สั่นสะเทือน:row.vibration, 'เกจวัดแรงลม (psi)':row.airPsi||'', หมายเหตุ:row.note, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), รูป:row.photo_url||row.photoName||''}))
+          (d.rows||[]).forEach(row=>rows.push({วันที่:fmtExportDate(r.date), เบอร์เครื่อง:row.machineNo, รุ่น:row.model, สถานที่:row.location, KW:row.kw, 'VOLT R':row.voltR, 'VOLT S':row.voltS, 'VOLT T':row.voltT, 'ชุดคอนโทรล':row.control, 'กระแส R':row.ampR, 'กระแส S':row.ampS, 'กระแส T':row.ampT, ความร้อน:row.heat, สั่นสะเทือน:row.vibration, 'เกจวัดแรงลม (psi)':row.airPsi||'', หมายเหตุ:row.note, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), รูป:row.photo_url||row.photoName||''}))
         }
       })
       const ws = XLSX.utils.json_to_sheet(rows.length?rows:[{ข้อความ:'ไม่มีข้อมูล'}])
