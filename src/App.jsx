@@ -1137,7 +1137,7 @@ export default function App(){
     const list = filteredRecords()
     return <div className="wrap">
       <header className="page-head">
-        <h1>ประวัติการตรวจ</h1>
+        <h1>ประวัติการตรวจ <span className="small" style={{color:'#64748b',fontWeight:400}}>v15-12-C1</span></h1>
         {user?.role==='admin' && <button className="btn btn-green" onClick={exportExcel}>ส่งออก Excel</button>}
       </header>
       <div className="tiles">
