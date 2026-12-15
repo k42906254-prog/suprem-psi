@@ -1,34 +1,29 @@
-*{box-sizing:border-box}
-body{margin:0;font-family:"Sarabun","Prompt",system-ui,-apple-system,"Segoe UI",sans-serif;background:#f1f5f9;color:#0f172a}
-a{color:#dc2626}
-input,select,textarea{font-family:inherit;font-size:15px}
-input,select,textarea{width:100%;padding:11px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;outline:none}
-input:focus,select:focus,textarea:focus{border-color:#dc2626;box-shadow:0 0 0 3px rgba(220,38,38,.12)}
-button{font-family:inherit;cursor:pointer}
-.wrap{max-width:520px;margin:0 auto;padding:14px 14px 90px;min-height:100vh}
-.hero{width:100%;height:220px;object-fit:cover;border-radius:18px;display:block;background:#e2e8f0}
-.card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 4px 20px rgba(15,23,42,.07);margin-top:12px}
-.field{margin-top:12px;text-align:left}
-.field label{display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:#334155}
-.small{font-size:12.5px;color:#64748b;line-height:1.6}
-.okbox{background:#dcfce7;border:1px solid #bbf7d0;color:#166534;border-radius:12px;padding:12px;font-size:14px;line-height:1.6}
-.err{background:#fee2e2;border:1px solid #fecaca;color:#991b1b;border-radius:12px;padding:12px;font-size:14px}
-.ok{background:#dcfce7;color:#166534;border-radius:10px;padding:8px 10px;font-size:13px}
-.chip{display:inline-block;background:#fee2e2;color:#991b1b;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700}
-.row{display:flex;gap:8px;align-items:center}
-.btn{border:none;border-radius:12px;padding:12px 14px;font-weight:800;font-size:15px}
-.btn-red{background:#dc2626;color:#fff}
-.btn-green{background:#16a34a;color:#fff}
-.btn-ghost{background:#f1f5f9;color:#334155}
-.btn-line{background:#fff;color:#334155;border:1px solid #e2e8f0}
-.nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e2e8f0;display:flex;gap:6px;padding:10px;z-index:20}
-.nav button{flex:1;border:none;background:#f1f5f9;border-radius:10px;padding:10px 4px;font-weight:700}
-.tablewrap{overflow-x:auto;margin-top:10px;border:1px solid #e2e8f0;border-radius:12px}
-table{width:100%;border-collapse:collapse;min-width:640px}
-th{background:#f8fafc;text-align:left;padding:10px;font-size:12px}
-td{padding:8px;border-top:1px solid #f1f5f9;vertical-align:top}
-td input,td select{padding:8px;font-size:14px}
-.photo-grid{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
-.photo-grid img{width:110px;height:110px;object-fit:cover;border-radius:10px}
-h2{font-size:24px} h3{font-size:17px;margin:4px 0}
-@media(max-width:480px){.wrap{padding:10px 10px 90px}.hero{height:180px}}
+/* index.css - มือถือเหมือนเดิม / คอมขยายเต็มจอ */
+*{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;background:#f1f5f9;color:#0f172a}
+.wrap{max-width:760px;margin:0 auto;padding:12px 12px 90px}
+.card{background:#fff;border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.field{margin:10px 0} .field label{display:block;font-weight:700;margin-bottom:6px}
+.field input,.field select,.field textarea{width:100%;padding:10px;border:1px solid #e2e8f0;border-radius:10px;font-size:15px}
+.row{display:flex;gap:10px;flex-wrap:wrap} .row .field{flex:1;min-width:140px}
+.btn{border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer}
+.btn-red{background:#c8102e;color:#fff} .btn-ghost{background:#eef2f7} .btn-line{background:#fff;border:1px solid #e2e8f0} .btn-green{background:#16a34a;color:#fff}
+.chip{font-size:12px;padding:4px 10px;border-radius:999;background:#eef2f7} .chip.ok{background:#dcfce7} .chip.bad{background:#fee2e2}
+.small{font-size:13px;color:#64748b;line-height:1.6} .err{background:#fee2e2;color:#991b1b;padding:10px;border-radius:10px;margin:10px 0} .okbox{background:#dcfce7;padding:10px;border-radius:10px;margin:10px 0}
+.photo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px} .photo-grid img{width:100%;height:90px;object-fit:cover;border-radius:8px}
+.tablewrap{overflow:auto} table{width:100%;border-collapse:collapse;font-size:13px} th,td{border:1px solid #e2e8f0;padding:6px;text-align:left}
+.nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e2e8f0;display:flex;justify-content:space-around;padding:10px;z-index:40}
+.nav button{border:0;background:none;font-weight:700;cursor:pointer}
+.hero{width:100%;border-radius:14px;object-fit:cover}
+
+/* ===== คอมเท่านั้น: ขยายเต็มจอ ===== */
+@media (min-width: 900px){
+  .wrap{max-width:1320px;width:100%;padding:20px 32px 100px}
+  .card{padding:20px}
+  .photo-grid{grid-template-columns:repeat(6,1fr)}
+  .photo-grid img{height:130px}
+  .hero{max-height:320px}
+  .field input,.field select,.field textarea{font-size:16px;padding:12px}
+}
+@media (min-width: 1400px){
+  .wrap{max-width:1500px;padding:24px 48px 100px}
+}
