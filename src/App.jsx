@@ -396,6 +396,37 @@ function BottomNav({view, setView, admin}){
   return <nav className="nav">{items.map(([k,icon,text])=><button key={k} className={view===k?'active':''} onClick={()=>setView(k)}><span>{icon}</span>{text}</button>)}</nav>
 }
 
+// ---------- กราฟความคืบหน้าเดือนนี้ ----------
+function Progress({records}){
+  const month = nowDateTimeLocal().slice(0,7)
+  const done = new Set()
+  records.filter(r=>String(r.date||'').startsWith(month)).forEach(r=>{
+    const d = r.data||{}
+    const rows = d.coolingRows?.length ? d.coolingRows : (d.rows||[])
+    rows.forEach(x=>{ const m = x.machineNo||x.code; if(m) done.add(r.system_key+'|'+m) })
+  })
+  const bars = SYSTEMS.map(s=>{
+    const items = ALL_QR_ITEMS.filter(i=>i.systemKey===s.key)
+    const n = items.filter(i=>done.has(s.key+'|'+i.machineNo)).length
+    return {key:s.key, name:s.name, n, total:items.length}
+  })
+  const n = bars.reduce((a,b)=>a+b.n,0), total = ALL_QR_ITEMS.length
+  const pct = total ? Math.floor(n*100/total) : 0
+  return <section className="card progress">
+    <h2>ความคืบหน้าเดือนนี้</h2>
+    <div className="progress-body">
+      <div>
+        <div className="donut" role="img" aria-label={`ตรวจแล้ว ${pct}%`} style={{background:`conic-gradient(var(--green) ${n*360/(total||1)}deg, #e6eaf0 0)`}}><div><b>{pct}%</b>ตรวจแล้ว</div></div>
+        <p className="small">ตรวจแล้ว {n} จาก {total} จุด<br/>คงเหลือ {total-n} จุด</p>
+      </div>
+      <div className="bars">{bars.map(b=><div key={b.key}>
+        <div className="bar-label"><span>{b.name}</span><b>{b.n}/{b.total}</b></div>
+        <div className="bar"><i style={{width:`${b.total ? b.n*100/b.total : 0}%`}} /></div>
+      </div>)}</div>
+    </div>
+  </section>
+}
+
 // ---------- 4. App หลัก ----------
 export default function App(){
   const [user,setUser] = useState(null)
@@ -790,15 +821,16 @@ export default function App(){
   const totalBad = records.reduce((a,r)=>a+(r.bad_count||0),0)
 
   if(view==='login'){
-    return <div className="wrap">
-      <img className="hero" src="/hero.jpg" alt="ช่างอาคารสุพรีม" />
-      <div className="card" style={{textAlign:'center'}}><h2 style={{margin:'6px 0'}}>อาคารสุพรีม</h2><p className="small">ตรวจเช็คระบบอาคาร • ถ่ายรูปแนบฟอร์มได้จริง (ต้องเปิดผ่าน https)</p>
-      {!hasSheets && <div className="okbox">โหมดทดลอง: ใช้ <b>admin / 1234</b> ได้เลย ข้อมูลงานเก็บใน Google Sheets</div>}
-      {hasSheets && <div className="okbox">เชื่อมต่อ Google Sheets แล้ว • ข้อมูลงานเก็บใน Sheets • รูปเก็บใน Google Drive</div>}
-      {highlightMachine && <div className="okbox">📷 สแกน QR มา: <b>{highlightMachine}</b> — ล็อกอินเสร็จจะเด้งไปฟอร์มเครื่องนั้นเลย</div>}
+    return <div className="wrap login">
+      <div className="login-brand">
+        <h1>อาคารสุพรีม</h1>
+        <p>ระบบตรวจเช็คและซ่อมบำรุงอาคาร</p>
       </div>
-      <div className="card">
-        <div style={{display:'flex',gap:8}}>
+      <div className="login-panel">
+      <h2>ยินดีต้อนรับ</h2>
+      {highlightMachine && <div className="okbox">📷 สแกน QR มา: <b>{highlightMachine}</b> ล็อกอินแล้วจะเปิดฟอร์มเครื่องนั้นทันที</div>}
+      <div>
+        <div className="segment">
           <button className={authMode==='login'?'btn btn-red':'btn btn-ghost'} style={{flex:1}} onClick={()=>setAuthMode('login')}>เข้าสู่ระบบ</button>
           <button className={authMode==='signup'?'btn btn-red':'btn btn-ghost'} style={{flex:1}} onClick={()=>setAuthMode('signup')}>สร้างบัญชีใหม่</button>
           <button className={authMode==='demo'?'btn btn-red':'btn btn-ghost'} style={{flex:1}} onClick={()=>setAuthMode('demo')}>ทดลองใช้</button>
@@ -812,6 +844,7 @@ export default function App(){
           <button className="btn btn-red" style={{width:'100%',marginTop:10}}>{authMode==='signup'?'สร้างบัญชีช่าง':'เข้าสู่ระบบ'}</button>
         </form>
         <p className="small" style={{marginTop:10}}>เปิดใน Chrome / Safari บนมือถือ แล้วอนุญาตกล้องเมื่อเบราว์เซอร์ถาม กล้องจะใช้งานได้เพราะเว็บนี้เป็น https</p>
+      </div>
       </div>
     </div>
   }
@@ -879,6 +912,7 @@ export default function App(){
         </div>
         <button className="btn btn-ghost" onClick={()=>setView('qr')}>📷 QR Code ทั้งหมด {ALL_QR_ITEMS.length} ใบ</button>
       </section>
+      <Progress records={records} />
       <h2>เลือกระบบที่จะตรวจ</h2>
       <input ref={qrFileRef} type="file" accept="image/*" capture="environment" style={{position:'absolute',opacity:0,width:1,height:1,pointerEvents:'none'}} onChange={handleQrPhoto} />
       <div className="systems">
@@ -1009,14 +1043,44 @@ export default function App(){
     }
     const list = filteredRecords()
     return <div className="wrap">
-      <h2>ประวัติการตรวจ</h2>
-      <div className="card">
+      <header className="page-head">
+        <h1>ประวัติการตรวจ</h1>
+        {user?.role==='admin' && <button className="btn btn-green" onClick={exportExcel}>ส่งออก Excel</button>}
+      </header>
+      <div className="tiles">
+        <div><b>{list.length}</b>งานที่แสดง</div>
+        <div><b className="warn">{list.filter(r=>getStatus(r)==='รออนุมัติ').length}</b>รออนุมัติ</div>
+        <div><b className="danger">{list.filter(r=>r.bad_count>0).length}</b>พบไม่ปกติ</div>
+      </div>
+      <div className="card filters">
         <div className="field"><label>ค้นหา</label><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ค้นหา เบอร์เครื่อง / Code / สถานที่ / ผู้ตรวจ" /></div>
         <div className="row">
           <div className="field"><label>หมวด</label><select value={filterSys} onChange={e=>setFilterSys(e.target.value)}><option value="all">ทั้งหมด</option>{SYSTEMS.map(s=><option key={s.key} value={s.key}>{s.no}. {s.name}</option>)}</select></div>
           <div className="field"><label>ผล</label><select value={filterResult} onChange={e=>setFilterResult(e.target.value)}><option value="all">ทั้งหมด</option><option value="ok">ปกติทั้งหมด</option><option value="bad">มีไม่ปกติ</option></select></div>
         </div>
-        {user?.role==='admin' && <button className="btn btn-red" style={{width:'100%'}} onClick={exportExcel}>ส่งออก Excel (.xlsx) แยกชีตตามระบบ (แอดมิน)</button>}
+        {msg && <div className="okbox">{msg}</div>}
+      </div>
+      {list.length===0 && <div className="card">ยังไม่มีประวัติ หรือไม่ตรงกับตัวกรอง</div>}
+      {list.map(r=>{
+        const d=r.data||{}
+        return <div key={r.id} className={r.bad_count>0?'card record has-bad':'card record'}>
+          <div style={{display:'flex',justifyContent:'space-between',gap:8}}><b>{r.system_name}</b><span className={r.bad_count>0?'chip bad':'chip ok'}>{r.bad_count>0?`ไม่ปกติ ${r.bad_count} ข้อ`:'ปกติทั้งหมด'}</span></div>
+          <div style={{marginTop:6}}><span style={{background: getStatus(r)==='อนุมัติแล้ว' ? '#dcfce7' : '#fef9c3', color: getStatus(r)==='อนุมัติแล้ว' ? '#166534' : '#854d0e', padding:'4px 10px', borderRadius:999, fontSize:12, fontWeight:800}}>{getStatus(r)==='อนุมัติแล้ว' ? '✅ อนุมัติแล้ว' : '⏳ รออนุมัติ'}</span></div>
+          <div className="small">{r.date} {r.month?`• ประจำเดือน ${r.month}`:''} • ผู้ตรวจ {r.inspector}</div>
+          <div className="small">ปกติ {r.ok_count} • ไม่ปกติ {r.bad_count} • {r.photo_urls?.length?`มีรูป ${r.photo_urls.length} รูป`:'ไม่มีรูป'}</div>
+          {d.note && <div className="small">หมายเหตุ: {d.note}</div>}
+          <div style={{display:'flex',gap:8,marginTop:10}}>
+            <button className="btn btn-ghost" style={{flex:1}} onClick={()=>setDetail(r)}>ดูรายละเอียด</button>
+            <button className="btn btn-line" onClick={async()=>{
+              if(!confirm('ลบรายการนี้?')) return
+              if(hasSheets) await sheetApi('delete', {id:r.id, system_key:r.system_key})
+              { const all=JSON.parse(localStorage.getItem('supreme_records')||'[]').filter(x=>x.id!==r.id); localStorage.setItem('supreme_records', JSON.stringify(all)) }
+              loadRecords()
+            }}>ลบ</button>
+          </div>
+        </div>
+      })}
+      <details className="card cleanup"><summary>จัดการพื้นที่และล้างข้อมูล</summary>
         <div style={{background:'#fef2f2',border:'1px solid #fecaca',padding:'12px',borderRadius:12,marginTop:12}}>
           <b>🧹 ล้างข้อมูล — กรณีพื้นที่เต็ม</b>
           <div className="small" style={{margin:'6px 0',lineHeight:1.8}}>ประวัติตอนนี้ <b>{records.length} งาน</b> • ที่เห็นตามตัวกรอง <b>{filteredRecords().length} งาน</b><br/>ปุ่มล้างจะลบทั้ง <b>แถวใน Google Sheets + ข้อมูลในเครื่อง</b> พร้อมกัน พื้นที่จะว่างทันที • ลบประวัติแล้ว <b>Excel ครั้งต่อไปจะว่างตาม</b> เพราะ Excel ดึงจากประวัตินี้</div>
@@ -1033,28 +1097,7 @@ export default function App(){
             • <b>วิธีลบข้อมูลจริงให้ปลอดภัย:</b> 1) กด ส่งออก Excel เก็บไว้ 1 ชุด → 2) ค่อยกด ล้างประวัติทั้งหมด
           </div>
         </div>
-        {msg && <div className="okbox">{msg}</div>}
-      </div>
-      {list.length===0 && <div className="card">ยังไม่มีประวัติ หรือไม่ตรงกับตัวกรอง</div>}
-      {list.map(r=>{
-        const d=r.data||{}
-        return <div key={r.id} className="card">
-          <div style={{display:'flex',justifyContent:'space-between'}}><b>{r.system_name}</b><span className={r.bad_count>0?'chip bad':'chip ok'}>{r.bad_count>0?`ไม่ปกติ ${r.bad_count} ข้อ`:'ปกติทั้งหมด'}</span></div>
-          <div style={{marginTop:6}}><span style={{background: getStatus(r)==='อนุมัติแล้ว' ? '#dcfce7' : '#fef9c3', color: getStatus(r)==='อนุมัติแล้ว' ? '#166534' : '#854d0e', padding:'4px 10px', borderRadius:999, fontSize:12, fontWeight:800}}>{getStatus(r)==='อนุมัติแล้ว' ? '✅ อนุมัติแล้ว' : '⏳ รออนุมัติ'}</span></div>
-          <div className="small">{r.date} {r.month?`• ประจำเดือน ${r.month}`:''} • ผู้ตรวจ {r.inspector}</div>
-          <div className="small">ปกติ {r.ok_count} • ไม่ปกติ {r.bad_count} • {r.photo_urls?.length?`มีรูป ${r.photo_urls.length} รูป`:'ไม่มีรูป'}</div>
-          {d.note && <div className="small">หมายเหตุ: {d.note}</div>}
-          <div style={{display:'flex',gap:8,marginTop:10}}>
-            <button className="btn btn-ghost" style={{flex:1}} onClick={()=>setDetail(r)}>ดูรายละเอียด</button>
-            <button className="btn btn-line" onClick={async()=>{
-              if(!confirm('ลบรายการนี้?')) return
-              if(hasSheets) await sheetApi('delete', {id:r.id, system_key:r.system_key})
-              { const all=JSON.parse(localStorage.getItem('supreme_records')||'[]').filter(x=>x.id!==r.id); localStorage.setItem('supreme_records', JSON.stringify(all)) }
-              loadRecords()
-            }}>ลบ</button>
-          </div>
-        </div>
-      })}
+      </details>
       {detail && <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.5)',zIndex:50,overflow:'auto',padding:12}}><div className="card" style={{maxWidth:680,margin:'20px auto'}}>
         <div style={{display:'flex',justifyContent:'space-between'}}><h3>{detail.system_name}</h3><button className="btn btn-ghost" onClick={()=>setDetail(null)}>ปิด</button></div>
         <p className="small">{detail.date} • {detail.inspector}{canSeeLeadAndSig ? ` • ผู้ตรวจสอบ ${detail.data?.checker||''}` : ''}</p>
