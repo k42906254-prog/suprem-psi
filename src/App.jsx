@@ -393,10 +393,10 @@ function SigPad({value, onChange, label}){
   return <div className="field"><label>{label}</label><canvas ref={ref} width={720} height={260} style={{width:'100%',height:110,border:'1px solid #e2e8f0',borderRadius:10,background:'#fff',touchAction:'none'}} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerLeave={end} /><button type="button" className="btn btn-ghost" style={{marginTop:6}} onClick={()=>{ const c=ref.current; c.getContext('2d').clearRect(0,0,720,260); onChange('') }}>ล้างลายเซ็น</button></div>
 }
 
-function BottomNav({view, setView, admin, onLogout}){
+function BottomNav({view, setView, admin, onLogout, onRefresh}){
   const items = [['dashboard','🏠','หน้าหลัก'],['pending','⏳','รออนุมัติ'], ...(admin ? [['qr','📷','QR Code'],['history','📁','ประวัติ']] : [])]
   if(onLogout) items[0] = ['logout','🚪','ออกจากระบบ']
-  return <nav className="nav">{items.map(([k,icon,text])=><button key={k} className={view===k?'active':''} onClick={()=>k==='logout' ? onLogout() : setView(k)}><span>{icon}</span>{text}</button>)}</nav>
+  return <nav className="nav">{items.map(([k,icon,text])=><button key={k} className={view===k?'active':''} onClick={()=>k==='logout' ? onLogout() : setView(k)}><span>{icon}</span>{text}</button>)}<button onClick={onRefresh}><span>🔄</span>รีเฟรช</button></nav>
 }
 
 // ---------- กราฟความคืบหน้าเดือนนี้ ----------
@@ -592,6 +592,7 @@ export default function App(){
   const [msg,setMsg] = useState('')
   const [saveErr,setSaveErr] = useState('')
   const [isSaving,setIsSaving] = useState(false)
+  const [refreshing,setRefreshing] = useState(false)
   const [qrBase,setQrBase] = useState('')
   const [qrSearch,setQrSearch] = useState('')
   const [qrFilter,setQrFilter] = useState('all')
@@ -670,6 +671,7 @@ export default function App(){
       } else setRecords(local)
     }catch{ setRecords(local) }
   }
+  async function refreshData(){ if(refreshing) return; setRefreshing(true); try{ await loadRecords() }catch{} setRefreshing(false); setMsg('อัปเดตข้อมูลล่าสุดแล้ว — ยังอยู่หน้าเดิม') }
   function startSystem(key, preselectMachine){
     if(user?.role!=='admin' && !preselectMachine){ alert('ต้องสแกน QR Code ของงานนั้นก่อน ถึงจะเข้าตรวจงานนั้นได้\n\nให้เปิดแอปกล้องโทรศัพท์ ส่อง QR ที่ติดหน้าเครื่องนั้น แตะแถบเหลืองที่เด้งขึ้นมา แล้วจะเข้าหน้าตรวจงานนั้นเลย'); return }
     const s = SYSTEMS.find(x=>x.key===key); setSystemKey(key); setDate(nowDateTimeLocal()); setMonth(''); setInspector(user?.name||''); setChecker(''); setProject('อาคารสุพรีม'); setLocation(''); setModel(''); setCtCount(''); setDesign({flow:'',hot:'',cold:'',wet:''}); setReducer(''); setBelt({type:'',model:'',ratio:'',check:'',pulley:'',grease:'',noise:''}); setGear({model:'',ratio:'',level:'',oil:'',noise:''}); setFanInfo({model:'',blades:'',angle:''}); setCoolingRes({}); setNote(''); setPhotos([]); setSig1(''); setSig2(''); setSaveErr(''); setMsg('')
@@ -714,20 +716,25 @@ export default function App(){
     }catch{}
     return false
   }
+  const faceVideoRef = useRef(null)
+  const faceStreamRef = useRef(null)
+  const [facePhoto,setFacePhoto] = useState('')
+  const [faceScanning,setFaceScanning] = useState(false)
+  const [faceErr,setFaceErr] = useState('')
+  function stopFaceScan(){ try{ faceStreamRef.current?.getTracks()?.forEach(tr=>tr.stop()) }catch{}; faceStreamRef.current=null; setFaceScanning(false) }
+  async function startFaceScan(){ setFaceErr(''); try{ const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}, audio:false}); faceStreamRef.current=stream; setFaceScanning(true); setTimeout(()=>{ if(faceVideoRef.current){ faceVideoRef.current.srcObject=stream; faceVideoRef.current.play().catch(()=>{}) } },50) }catch(e){ setFaceErr('เปิดกล้องไม่ได้ — อนุญาตกล้องในเบราว์เซอร์ก่อน แล้วลองใหม่') } }
+  async function captureFace(){ const v=faceVideoRef.current; if(!v) return; const c=document.createElement('canvas'); c.width=v.videoWidth||640; c.height=v.videoHeight||480; c.getContext('2d').drawImage(v,0,0,c.width,c.height); try{ if(window.FaceDetector){ const fd=new window.FaceDetector({fastMode:true}); const faces=await fd.detect(c); if(!faces.length){ setFaceErr('ไม่เจอใบหน้าในรูป — หันหน้าเข้ากล้องแล้วถ่ายใหม่'); return } } }catch{} setFacePhoto(c.toDataURL('image/jpeg',0.8)); setFaceErr(''); stopFaceScan() }
   async function handleAuth(e){
     e.preventDefault(); setAuthErr(''); setAuthMsg('')
+    if(authMode==='face' && !facePhoto){ setAuthErr('ต้องสแกนหน้าก่อนเข้าสู่ระบบ — กด เปิดกล้องสแกนหน้า แล้วถ่ายรูป'); return }
     const loginEmail = toTechEmail(authEmail)
     const techName = (authEmail||'').trim()
     const builtIn = TECH_ACCOUNTS.find(x=>x.name===techName)
     if(builtIn){
       if(authPass!==builtIn.pass){ setAuthErr('รหัสผ่านไม่ถูก — รหัสของช่างทุกคนคือ 123456'); return }
-      setUser({email:loginEmail, name:techName, role:builtIn.role}); setInspector(techName); setView('dashboard'); setTimeout(()=>openPendingAfterLogin(), 100); return
+      setUser({email:loginEmail, name:techName, role:builtIn.role}); setInspector(techName); if(authMode==='face'){ try{ sessionStorage.setItem('supreme_face_login', facePhoto) }catch{}; stopFaceScan() } setView('dashboard'); setTimeout(()=>openPendingAfterLogin(), 100); return
     }
     const isKawinOldLogin = techName==='0929552692' || loginEmail.includes('kawin') || loginEmail.includes('0929552692')
-    if(authMode==='demo'){
-      if(authEmail.trim()==='admin' && authPass==='1234'){ setUser({email:'admin', name:'ผู้ดูแลระบบ', role:'admin'}); setInspector('ผู้ดูแลระบบ'); setView('dashboard'); setTimeout(()=>{ if(!openPendingAfterLogin()){ } }, 100); return }
-      setAuthErr('บัญชีทดลองคือ admin / 1234'); return
-    }
     // เข้าสู่ระบบแบบชื่อช่าง เก็บในเครื่อง + ข้อมูลงานเก็บใน Google Sheets
     if(authMode==='signup'){
       try{
@@ -745,7 +752,7 @@ export default function App(){
       if(!found){ setAuthErr('ยังไม่เคยสมัครชื่อนี้ — กด สร้างบัญชีใหม่ ก่อน'); return }
       if(found.pass!==authPass){ setAuthErr('รหัสผ่านไม่ถูก — ใส่ชื่อช่างเดิม + รหัสเดิมที่สมัครไว้'); return }
       const _nm = found.name; const _isAdmin = _nm==='กวิน' || _nm==='พงพันธ์' || isKawinOldLogin
-      setUser({email:found.email, name:_nm, role:_isAdmin?'admin':'tech'}); setInspector(_nm); setView('dashboard'); setTimeout(()=>openPendingAfterLogin(), 100)
+      setUser({email:found.email, name:_nm, role:_isAdmin?'admin':'tech'}); setInspector(_nm); if(authMode==='face'){ try{ sessionStorage.setItem('supreme_face_login', facePhoto) }catch{}; stopFaceScan() } setView('dashboard'); setTimeout(()=>openPendingAfterLogin(), 100)
     }catch(e){ setAuthErr('เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง') }
   }
   async function uploadPhotos(){
@@ -894,16 +901,25 @@ export default function App(){
       {highlightMachine && <div className="okbox">📷 สแกน QR มา: <b>{highlightMachine}</b> ล็อกอินแล้วจะเปิดฟอร์มเครื่องนั้นทันที</div>}
       <div>
         <div className="segment">
-          <button className={authMode==='login'?'btn btn-red':'btn btn-ghost'} style={{flex:1}} onClick={()=>setAuthMode('login')}>เข้าสู่ระบบ</button>
-          <button className={authMode==='signup'?'btn btn-red':'btn btn-ghost'} style={{flex:1}} onClick={()=>setAuthMode('signup')}>สร้างบัญชีใหม่</button>
-          <button className={authMode==='demo'?'btn btn-red':'btn btn-ghost'} style={{flex:1}} onClick={()=>setAuthMode('demo')}>ทดลองใช้</button>
+          <button className={authMode==='login'?'btn btn-red':'btn btn-ghost'} style={{flex:1}} onClick={()=>{stopFaceScan(); setAuthMode('login')}}>เข้าสู่ระบบ</button>
+          <button className={authMode==='signup'?'btn btn-red':'btn btn-ghost'} style={{flex:1}} onClick={()=>{stopFaceScan(); setAuthMode('signup')}}>สร้างบัญชีใหม่</button>
+          <button className={authMode==='face'?'btn btn-red':'btn btn-ghost'} style={{flex:1}} onClick={()=>setAuthMode('face')}>📷 สแกนหน้า</button>
         </div>
         <form onSubmit={handleAuth}>
-          <div className="field"><label>{authMode==='demo'?'ชื่อผู้ใช้':'ชื่อช่าง *'}</label><input value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder={authMode==='demo'?'admin':authMode==='signup'?'พิมพ์ชื่อช่าง เช่น กวิน / Kawin':'พิมพ์ชื่อช่างที่สมัครไว้ เช่น กวิน / Kawin'} required /></div>
-          <div className="field"><label>รหัสผ่าน</label><input type="password" value={authPass} onChange={e=>setAuthPass(e.target.value)} placeholder={authMode==='demo'?'1234':'อย่างน้อย 6 ตัว'} required /></div>
+          <div className="field"><label>ชื่อช่าง *</label><input value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder={authMode==='signup'?'พิมพ์ชื่อช่าง เช่น กวิน / Kawin':'พิมพ์ชื่อช่างที่สมัครไว้ เช่น กวิน / Kawin'} required /></div>
+          <div className="field"><label>รหัสผ่าน</label><input type="password" value={authPass} onChange={e=>setAuthPass(e.target.value)} placeholder="อย่างน้อย 6 ตัว" required /></div>
           {authMode==='signup' && <p className="small">พิมพ์ชื่อช่างได้ทั้งไทยและอังกฤษ เช่น <b>กวิน</b> / <b>Kawin</b> — จำชื่อกับรหัสไว้ใช้เข้าเลย</p>}
           {authErr && <div className="err">{authErr}</div>}
           {authMsg && <div className="okbox">{authMsg}</div>}
+          {authMode==='face' && <div className="card" style={{marginTop:10}}>
+            <b>📷 สแกนหน้า</b>
+            <p className="small">สแกนหน้าก่อนเข้า แทนการทดลองใช้ — เปิดกล้อง หันหน้าเข้ากล้อง แล้วถ่ายรูป</p>
+            {faceScanning && <video ref={faceVideoRef} autoPlay playsInline muted style={{width:'100%',borderRadius:10,background:'#000'}} />}
+            {facePhoto && !faceScanning && <div><img src={facePhoto} alt="สแกนหน้า" style={{width:'100%',borderRadius:10}} /><div className="okbox">สแกนหน้าแล้ว ✓</div></div>}
+            {faceErr && <div className="err">{faceErr}</div>}
+            {!faceScanning && <button type="button" className="btn btn-ghost" style={{width:'100%',marginTop:6}} onClick={startFaceScan}>{facePhoto?'สแกนหน้าใหม่':'เปิดกล้องสแกนหน้า'}</button>}
+            {faceScanning && <button type="button" className="btn btn-red" style={{width:'100%',marginTop:6}} onClick={captureFace}>ถ่ายรูปสแกนหน้า</button>}
+          </div>}
           <button className="btn btn-red" style={{width:'100%',marginTop:10}}>{authMode==='signup'?'สร้างบัญชีช่าง':'เข้าสู่ระบบ'}</button>
         </form>
         <p className="small" style={{marginTop:10}}>เปิดใน Chrome / Safari บนมือถือ แล้วอนุญาตกล้องเมื่อเบราว์เซอร์ถาม กล้องจะใช้งานได้เพราะเว็บนี้เป็น https</p>
@@ -945,7 +961,7 @@ export default function App(){
         })}
       </div>
       {filteredQr.length===0 && <div className="card">ไม่เจอเบอร์เครื่องที่ค้นหา</div>}
-      <BottomNav view={view} setView={setView} admin={user?.role==='admin'} onLogout={justSaved && user?.role!=='admin' ? logout : null} />
+      <BottomNav view={view} setView={setView} admin={user?.role==='admin'} onLogout={justSaved && user?.role!=='admin' ? logout : null} onRefresh={refreshData} />
     </div>
   }
 
@@ -961,7 +977,7 @@ export default function App(){
         <div className="card"><b>📄 เอกสารที่รออนุมัติ ({myPending.length} งาน)</b><div className="small">เห็นเฉพาะงานของตัวเองที่ส่งไปแล้ว รอกวินอนุมัติ</div></div>
         {myPending.length===0 && <div className="card">ยังไม่มีเอกสารรออนุมัติ — สแกน QR ที่หน้าเครื่องเพื่อเริ่มตรวจงานได้เลย</div>}
         {myPending.map(r=><div key={r.id} className="card"><div style={{display:'flex',justifyContent:'space-between'}}><b>{r.system_name||r.system_key}</b><span className="chip">รออนุมัติ</span></div><div className="small">{r.date||''} • ผู้ตรวจ: {r.inspector||''}</div><div style={{marginTop:10}}><button className="btn btn-ghost" style={{width:'100%'}} onClick={()=>{ setDetail(r); setView('pending') }}>ดูรายละเอียด →</button></div></div>)}
-        <BottomNav view={view} setView={setView} admin={user?.role==='admin'} onLogout={justSaved && user?.role!=='admin' ? logout : null} />
+        <BottomNav view={view} setView={setView} admin={user?.role==='admin'} onLogout={justSaved && user?.role!=='admin' ? logout : null} onRefresh={refreshData} />
       </div>
     }
     return <div className="wrap">
@@ -1018,7 +1034,7 @@ export default function App(){
         </div>
         <button className="btn btn-ghost" style={{width:'100%',marginTop:8}} onClick={()=>{ setShowScanner(false); stopScanner() }}>ปิดกล้อง</button>
       </div></div>}
-      <BottomNav view={view} setView={setView} admin={user?.role==='admin'} onLogout={justSaved && user?.role!=='admin' ? logout : null} />
+      <BottomNav view={view} setView={setView} admin={user?.role==='admin'} onLogout={justSaved && user?.role!=='admin' ? logout : null} onRefresh={refreshData} />
     </div>
   }
 
@@ -1072,7 +1088,7 @@ export default function App(){
         </div>}
         {user?.role!=='admin' && <p className="small" style={{background:'#f1f5f9',padding:'10px',borderRadius:10}}>งานนี้รอกวิน (หัวหน้าทีมวิศวกรรม) ตรวจสอบและเซ็นอนุมัติ — ช่างไม่ต้องทำอะไรเพิ่มแล้ว</p>}
       </div></div>}
-      <BottomNav view={view} setView={setView} admin={user?.role==='admin'} onLogout={justSaved && user?.role!=='admin' ? logout : null} />
+      <BottomNav view={view} setView={setView} admin={user?.role==='admin'} onLogout={justSaved && user?.role!=='admin' ? logout : null} onRefresh={refreshData} />
     </div>
   }
   async function clearHistory(mode){
@@ -1096,7 +1112,6 @@ export default function App(){
       const all = JSON.parse(localStorage.getItem('supreme_records')||'[]').filter(x=>!ids.has(x.id))
       localStorage.setItem('supreme_records', JSON.stringify(all))
       await loadRecords()
-      // ตรวจซ้ำจาก Sheets ตรงๆ — ถ้างานที่สั่งลบยังอยู่ แปลว่า Sheets ลบไม่สำเร็จ ห้ามบอกว่าลบแล้ว
       if(hasSheets){
         const fresh = await sheetList()
         const stillThere = (fresh||[]).filter(x=>ids.has(String(x.id)))
@@ -1191,7 +1206,7 @@ export default function App(){
         {getStatus(detail)==='อนุมัติแล้ว' && <p className="small" style={{background:'#dcfce7',padding:'10px',borderRadius:10}}>✅ อนุมัติแล้ว — หัวหน้าตรวจสอบและเซ็นปิดงานเรียบร้อย</p>}
         {detail.data?.note && <p>หมายเหตุรวม: {detail.data.note}</p>}
       </div></div>}
-      <BottomNav view={view} setView={setView} admin={user?.role==='admin'} onLogout={justSaved && user?.role!=='admin' ? logout : null} />
+      <BottomNav view={view} setView={setView} admin={user?.role==='admin'} onLogout={justSaved && user?.role!=='admin' ? logout : null} onRefresh={refreshData} />
     </div>
   }
 
@@ -1293,6 +1308,6 @@ export default function App(){
       <button className="btn btn-red" style={{width:'100%',marginTop:12}} onClick={saveForm} disabled={isSaving}>{isSaving?'กำลังบันทึก...':'บันทึกข้อมูล'}</button>
       <p className="small" style={{textAlign:'center',marginTop:8}}>{hasSheets?'บันทึกเข้า Google Sheets + รูปเข้า Google Drive':'บันทึกเข้า Google Sheets + สำรองในเครื่องนี้ด้วย'} </p>
     </div>
-    <BottomNav view={view} setView={setView} admin={user?.role==='admin'} onLogout={justSaved && user?.role!=='admin' ? logout : null} />
+    <BottomNav view={view} setView={setView} admin={user?.role==='admin'} onLogout={justSaved && user?.role!=='admin' ? logout : null} onRefresh={refreshData} />
   </div>
 }
