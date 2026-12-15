@@ -6,7 +6,7 @@ import * as XLSX from 'xlsx'
 // 1. สร้าง Google Sheet ใหม่ 1 ไฟล์ แล้วไป Extensions > Apps Script วางไฟล์ Code.gs ที่ให้แยกไป
 // 2. Deploy > New deployment > เลือก Web app > Execute as: Me > Who has access: Anyone > Deploy
 // 3. เอาลิงก์ /exec ที่ได้ มาวางแทนข้อความข้างล่างนี้ แล้ว Deploy App ใหม่
-const SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbw0EOnmdu44HMrm93U68z5QfFDhOuB3E8b8Z_NATo25zENK8A9xDpSEmq5s29icQITJ/exec"
+const SHEETS_API_URL = "ใส่ลิงก์ Apps Script /exec ตรงนี้"
 const sheetsConfigured = SHEETS_API_URL.startsWith('https://script.google.com')
 const SHEET_NAMES = {air:'1-Cooling Tower', cold:'2-COLD WATER PUMP', wastewater:'3-PUMP น้ำเสีย', booster:'4-BOOSTER PUMP', sump:'5-บ่อ SUMP', sanitary:'5-PUMP น้ำท่า', fan:'6-พัดลมดูดอากาศ', cdp:'7-PUMP CDP PCHP SCHP', fire:'8-FHC และ ถังดับเพลิง'}
 
@@ -91,11 +91,6 @@ const PUMP_PRESETS = {
 const COOLING_PRESETS = [
   {machineNo:'CT-01', model:'Liang Chi', location:'ดาดฟ้า'},
   {machineNo:'CT-02', model:'Liang Chi', location:'ดาดฟ้า'},
-  {machineNo:'CT-03', model:'Liang Chi', location:'ดาดฟ้า'},
-  {machineNo:'CT-04', model:'Liang Chi', location:'ดาดฟ้า'},
-  {machineNo:'CT-05', model:'Liang Chi', location:'ดาดฟ้า'},
-  {machineNo:'CT-06', model:'Liang Chi', location:'ดาดฟ้า'},
-  {machineNo:'CT-07', model:'Liang Chi', location:'ดาดฟ้า'},
 ]
 
 const FIRE_RAW = `1|FHC|G01|PLAZA FL G|หน้าลิฟท์ S1
@@ -342,7 +337,6 @@ export default function App(){
   const [authErr,setAuthErr] = useState('')
   const [authMsg,setAuthMsg] = useState('')
   const [records,setRecords] = useState([])
-  const [dashMonth,setDashMonth] = useState('2026-12')
   const [systemKey,setSystemKey] = useState('')
   const [search,setSearch] = useState('')
   const [filterSys,setFilterSys] = useState('all')
@@ -693,44 +687,19 @@ export default function App(){
   }
 
   if(view==='dashboard'){
-    const TH_MONTHS=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม']
-    const dm = dashMonth||'2026-12'
-    const [dy,dmn]=dm.split('-').map(Number)
-    const monthLabel = TH_MONTHS[dmn-1]+' '+(dy+543)
-    const shiftMonth=(d)=>{ const dt=new Date(dy,dmn-1+d,1); setDashMonth(dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')) }
-    const monthRecords = records.filter(r=>(r.date||'').slice(0,7)===dm)
-    // inspected machines in month
-    const inspected = {}
-    monthRecords.forEach(r=>{ const d=r.data||{}; const rows=d.rows||[]; rows.forEach(row=>{ const code=row.machineNo||row.code; if(code) inspected[r.system_key+'|'+code]={ok:(r.bad_count||0)===0, inspector:r.inspector, date:r.date, note:row.note||d.note||'', result:row.result||''} }) })
-    const sysMachines=(k)=>{ if(k==='air') return COOLING_PRESETS.map(x=>x.machineNo); if(k==='fire') return FIRE_PRESETS.map(x=>x.code); return (PUMP_PRESETS[k]||[]).map(x=>x.machineNo) }
-    const TOTAL_POINTS = SYSTEMS.reduce((a,s)=>a+sysMachines(s.key).length,0)
-    let doneCount=0, okCount=0, badCount=0
-    SYSTEMS.forEach(s=>{ sysMachines(s.key).forEach(m=>{ const it=inspected[s.key+'|'+m]; if(it){ doneCount++; if(it.ok) okCount++; else badCount++ } }) })
-    const pct = TOTAL_POINTS?Math.round(doneCount/TOTAL_POINTS*100):0
-    const fixList = monthRecords.filter(r=>(r.bad_count||0)>0)
-    const pendingList = []
-    const circle=(pctVal)=>({background:`conic-gradient(#15803d ${pctVal*3.6}deg, #e2e8f0 0deg)`})
     return <div className="wrap">
-      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><div><b>อาคารสุพรีม</b><div className="small">{user?.name||user?.email} • {sheetsConfigured?'เชื่อม Cloud แล้ว':'ยังไม่ได้ใส่ลิงก์ Sheets'}</div></div><button className="btn btn-ghost" onClick={async()=>{ if(hasSupabase) await supabase.auth.signOut(); setUser(null); setView('login') }}>ออกจากระบบ</button></div>
-      <div className="card">
-        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><button className="btn btn-ghost" onClick={()=>shiftMonth(-1)}>{'<'}</button><b style={{fontSize:18}}>{monthLabel}</b><button className="btn btn-ghost" onClick={()=>shiftMonth(1)}>{'>'}</button></div>
-        <div style={{fontSize:20,marginTop:10}}>ตรวจแล้ว <b style={{fontSize:32}}>{doneCount}</b> จาก {TOTAL_POINTS} จุด <b style={{fontSize:32}}>({pct}%)</b></div>
-        <div style={{height:10,background:'#e2e8f0',borderRadius:999,marginTop:10,overflow:'hidden'}}><div style={{width:pct+'%',height:'100%',background:'#15803d'}} /></div>
-        <div style={{display:'flex',gap:12,marginTop:10,flexWrap:'wrap'}}><span className="small">🟩 ปกติ {okCount} ({TOTAL_POINTS?Math.round(okCount/TOTAL_POINTS*100):0}%)</span><span className="small">🟥 ผิดปกติ {badCount} ({TOTAL_POINTS?Math.round(badCount/TOTAL_POINTS*100):0}%)</span><span className="small">⬜ ยังไม่ตรวจ {TOTAL_POINTS-doneCount} ({TOTAL_POINTS?Math.round((TOTAL_POINTS-doneCount)/TOTAL_POINTS*100):0}%)</span></div>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><div><b>อาคารสุพรีม</b><div className="small">{user?.name||user?.email} • {sheetsConfigured?'เชื่อม Google Sheets แล้ว':'ยังไม่ได้ใส่ลิงก์ Sheets'}</div></div><button className="btn btn-ghost" onClick={async()=>{ if(hasSupabase) await supabase.auth.signOut(); setUser(null); setView('login') }}>ออกจากระบบ</button></div>
+      <img className="hero" src="/hero.jpg" alt="" style={{marginTop:10}} />
+      <div className="card"><b>ตรวจเช็คระบบอาคาร</b><div style={{display:'flex',gap:10,marginTop:10}}><div style={{flex:1,background:'#eaf7ef',borderRadius:12,padding:12,textAlign:'center'}}><div style={{fontSize:22,fontWeight:800,color:'#0e8a4d'}}>{totalOk} ✓</div><div className="small">ปกติ</div></div><div style={{flex:1,background:'#fff0f1',borderRadius:12,padding:12,textAlign:'center'}}><div style={{fontSize:22,fontWeight:800,color:'#c8102e'}}>{totalBad} ✗</div><div className="small">ไม่ปกติ</div></div></div>
+      <button className="btn btn-red" style={{width:'100%', marginTop:12}} onClick={()=>setView('qr')}>📷 ดู QR Code ทั้งหมด 1-8 (รวม {ALL_QR_ITEMS.length} ใบ) →</button>
+      <p className="small" style={{textAlign:'center', marginTop:6}}>สแกน QR ที่ติดหน้าเครื่อง → เด้งไปฟอร์มเบอร์นั้นเลย</p>
       </div>
-      <div className="card" style={{background:'#fefce8',borderLeft:'5px solid #eab308'}} onClick={()=>setView('pending')}><div style={{display:'flex',gap:14,alignItems:'center'}}><b style={{fontSize:28}}>{pendingList.length}</b><div><b>งานรอกวิน/พงพันธ์อนุมัติ</b><div className="small">{pendingList.length?'มีงานค้าง':'ไม่มีงานค้าง'}</div></div></div></div>
-      <div className="card"><b>ต้องแก้ไขก่อน ({fixList.length} จุด)</b>{fixList.length===0 && <div className="small" style={{marginTop:6}}>ไม่มีจุดที่ต้องแก้ไขในเดือนนี้</div>}{fixList.map(r=>{ const d=r.data||{}; const badRow=(d.rows||[]).find(x=>x.result==='ไม่ปกติ'||x.control==='ไม่ปกติ')||{}; return <div key={r.id} style={{borderLeft:'4px solid #c8102e',paddingLeft:10,marginTop:10}}><b>{badRow.machineNo||badRow.code||r.system_name}</b> <span className="small">{r.system_name}</span><div>{badRow.note||d.note||'ไม่ปกติ'}</div><div className="small">ตรวจโดย {r.inspector} วันที่ {new Date(r.date).toLocaleDateString('th-TH',{day:'numeric',month:'short'})}</div></div> })}</div>
-      <div className="card"><b>แผงสถานะเครื่อง</b><div className="small">แตะที่เครื่องเพื่อดูรายละเอียด • จุดสีเหลืองคือยังรออนุมัติ</div>
-      {SYSTEMS.map(s=>{ const ms=sysMachines(s.key); const done=ms.filter(m=>inspected[s.key+'|'+m]).length; const spct=ms.length?Math.round(done/ms.length*100):0; return <div key={s.key} style={{marginTop:16}}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}}><b>{s.no}. {s.name} <span style={{fontWeight:400,color:'#64748b'}}>{done}/{ms.length} ({spct}%)</span></b><div style={{display:'flex',gap:8}}><button className="btn btn-line" onClick={()=>{setQrFilter(s.key); setView('qr')}}>QR</button><button className="btn btn-red" onClick={()=>startSystem(s.key)}>เริ่มตรวจ</button></div></div><div style={{height:6,background:'#e2e8f0',borderRadius:999,marginTop:8}}><div style={{width:spct+'%',height:'100%',background:'#15803d',borderRadius:999}} /></div><div style={{display:'flex',flexWrap:'wrap',gap:6,marginTop:8}}>{s.key==='fire'||s.key==='fan' ? ms.map(m=>{ const it=inspected[s.key+'|'+m]; return <span key={m} title={m} onClick={()=>{ if(it) setDetail(monthRecords.find(r=>JSON.stringify(r).includes(m))||null) }} style={{width:28,height:28,borderRadius:6,display:'inline-block',background:it?(it.ok?'#15803d':'#c8102e'):'transparent',border:'1.5px dashed #94a3b8',cursor:'pointer'}} /> }) : ms.map(m=>{ const it=inspected[s.key+'|'+m]; return <button key={m} className="btn btn-line" onClick={()=>{ if(it) setDetail(monthRecords.find(r=>JSON.stringify(r).includes(m))||null); else startSystem(s.key,m) }} style={it?{background:it.ok?'#15803d':'#c8102e',color:'#fff',borderColor:it.ok?'#15803d':'#c8102e'}:{borderStyle:'dashed'}}>{m}</button> })}</div></div> })}</div>
-      <div className="card"><b>สรุปตามหัวข้อ</b><div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16,marginTop:12}}>{SYSTEMS.map(s=>{ const ms=sysMachines(s.key); const done=ms.filter(m=>inspected[s.key+'|'+m]).length; const spct=ms.length?Math.round(done/ms.length*100):0; return <div key={s.key} style={{textAlign:'center'}}><div style={{width:110,height:110,borderRadius:'50%',margin:'0 auto',display:'flex',alignItems:'center',justifyContent:'center',...circle(spct)}}><div style={{width:78,height:78,borderRadius:'50%',background:'#fff',display:'flex',alignItems:'center',justifyContent:'center',fontWeight:800,fontSize:22}}>{spct}%</div></div><div style={{marginTop:8}}><b>{s.no}. {s.name}</b><div className="small">{done}/{ms.length} จุด</div></div></div> })}</div></div>
-      <button className="btn btn-red" style={{width:'100%'}} onClick={()=>setView('qr')}>📷 QR Code ทั้งหมด ({TOTAL_POINTS} ใบ)</button>
-      <div className="nav"><button onClick={()=>setView('dashboard')}>🏠 หน้าหลัก</button><button onClick={()=>setView('pending')}>⏳ รออนุมัติ</button><button onClick={()=>setView('qr')}>📷 QR Code</button><button onClick={()=>setView('history')}>📁 ประวัติ</button></div>
+      {SYSTEMS.map(s=>{
+        const n = records.filter(r=>r.system_key===s.key).length
+        return <div key={s.key} className="card" onClick={()=>startSystem(s.key)} style={{cursor:'pointer'}}><div style={{display:'flex',justifyContent:'space-between'}}><b>{s.no}. {s.name}</b><span className="chip">บันทึกแล้ว {n} ครั้ง</span></div><div className="small">{s.desc}</div><div style={{marginTop:10, display:'flex', gap:8}}><button className="btn btn-red">เริ่มตรวจ →</button><button className="btn btn-line" onClick={(e)=>{ e.stopPropagation(); setQrFilter(s.key); setView('qr') }}>📷 QR หัวข้อนี้</button></div></div>
+      })}
+      <div className="nav"><button onClick={()=>setView('dashboard')}>🏠 หน้าหลัก</button><button onClick={()=>{ if(systemKey) startSystem(systemKey); else setView('dashboard') }}>📋 ตรวจเช็ค</button><button onClick={()=>setView('qr')}>📷 QR Code</button><button onClick={()=>{setView('history')}}>📁 ประวัติ</button></div>
     </div>
-  }
-
-  if(view==='pending'){
-    const fixList = records.filter(r=>(r.bad_count||0)>0)
-    return <div className="wrap"><h2>⏳ รออนุมัติ</h2><div className="card"><b>งานรอกวิน/พงพันธ์อนุมัติ (0)</b><div className="small">ไม่มีงานค้าง</div></div><div className="card"><b>ต้องแก้ไขก่อน ({fixList.length} จุด)</b>{fixList.map(r=><div key={r.id} style={{borderLeft:'4px solid #c8102e',paddingLeft:10,marginTop:10}}><b>{r.system_name}</b><div className="small">{r.date} • ตรวจโดย {r.inspector} • ไม่ปกติ {r.bad_count} ข้อ</div><button className="btn btn-ghost" style={{marginTop:6}} onClick={()=>setDetail(r)}>ดูรายละเอียด</button></div>)}</div><div className="nav"><button onClick={()=>setView('dashboard')}>🏠 หน้าหลัก</button><button onClick={()=>setView('pending')}>⏳ รออนุมัติ</button><button onClick={()=>setView('qr')}>📷 QR Code</button><button onClick={()=>setView('history')}>📁 ประวัติ</button></div></div>
   }
 
   if(view==='history'){
