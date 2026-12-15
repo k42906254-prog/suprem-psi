@@ -431,6 +431,47 @@ function Progress({records}){
   </section>
 }
 
+// ---------- รูปเครื่อง: ใช้ public/machines/<key>.jpg ถ้ามี ไม่มีใช้ภาพวาด ----------
+const hPump = c => <g><path d="M6 52h52v5H6z" fill="#475569"/><rect x="26" y="28" width="30" height="20" rx="4" fill={c}/><path d="M32 28v20M38 28v20M44 28v20M50 28v20" stroke="#fff" strokeOpacity=".5" strokeWidth="2"/><circle cx="17" cy="38" r="12" fill={c}/><circle cx="17" cy="38" r="4" fill="#fff"/><path d="M12 14h10v13H12z" fill="#64748b"/><path d="M10 12h14v4H10zM30 48h4v4h-4zM46 48h4v4h-4z" fill="#334155"/></g>
+const vPump = c => <g><path d="M14 54h36v5H14z" fill="#475569"/><rect x="22" y="6" width="20" height="18" rx="3" fill={c}/><path d="M27 6v18M32 6v18M37 6v18" stroke="#fff" strokeOpacity=".5" strokeWidth="2"/><rect x="25" y="24" width="14" height="22" fill="#94a3b8"/><path d="M25 30h14M25 36h14M25 42h14" stroke="#475569"/><path d="M6 46h52v8H6z" fill="#64748b"/></g>
+const subPump = c => <g><path d="M4 36q7-4 14 0t14 0 14 0 14 0v24H4z" fill="#bae6fd"/><path d="M32 22V6h20v6H38v10z" fill="#64748b"/><rect x="22" y="20" width="22" height="30" rx="8" fill={c}/><path d="M18 48h30v8H18z" fill="#334155"/></g>
+const MACHINE_ART = {
+  air: <g><path d="M12 24h40l6 34H6z" fill="#94a3b8"/><path d="M14 36h36M12 43h40M10 50h44" stroke="#fff" strokeWidth="3"/><path d="M20 12h24l3 12H17z" fill="#64748b"/><path d="M18 9h28v4H18z" fill="#334155"/></g>,
+  cold: hPump('#2563eb'), wastewater: subPump('#92602a'), booster: vPump('#0f766e'), sump: subPump('#475569'), sanitary: vPump('#2563eb'), cdp: hPump('#15803d'),
+  fan: <g><rect x="6" y="8" width="52" height="48" rx="6" fill="#64748b"/><circle cx="32" cy="32" r="20" fill="#e2e8f0"/><path d="M32 32q-4-18 8-17t-8 17q18-4 17 8t-17-8q4 18-8 17t8-17q-18 4-17-8t17 8z" fill="#1e3a5f"/><circle cx="32" cy="32" r="4" fill="#f59e0b"/></g>,
+  fire: <g><rect x="4" y="8" width="30" height="50" rx="3" fill="#b91c1c"/><circle cx="19" cy="30" r="10" fill="none" stroke="#fff" strokeWidth="4"/><rect x="40" y="22" width="18" height="36" rx="7" fill="#dc2626"/><path d="M45 14h8v8h-8z" fill="#334155"/><path d="M45 16q-8 0-7 16" fill="none" stroke="#111827" strokeWidth="3"/><path d="M43 34h12v8H43z" fill="#fff"/></g>,
+}
+function MachinePic({k, name}){
+  const [noPhoto,setNoPhoto] = useState(false)
+  return <span className="system-icon">{noPhoto
+    ? <svg viewBox="0 0 64 64" role="img" aria-label={name}>{MACHINE_ART[k]}</svg>
+    : <img src={`/machines/${k}.jpg`} alt={name} onError={()=>setNoPhoto(true)} />}</span>
+}
+
+// ---------- ภาพหน้าล็อกอิน: ใช้ public/hero.jpg ถ้ามี ไม่มีใช้ภาพวาด ----------
+function LoginArt(){
+  const [noPhoto,setNoPhoto] = useState(false)
+  if(!noPhoto) return <img className="login-art" src="/hero.jpg" alt="งานซ่อมบำรุงอาคาร" onError={()=>setNoPhoto(true)} />
+  const gear = (x,y,r,c) => <g transform={`translate(${x} ${y})`}><circle r={r} fill="none" stroke={c} strokeWidth={r*.35}/><circle r={r*1.25} fill="none" stroke={c} strokeWidth={r*.28} strokeDasharray={`${r*.45} ${r*.532}`}/></g>
+  return <svg className="login-art" viewBox="0 0 400 300" role="img" aria-label="ช่างซ่อมบำรุงอาคาร">
+    <circle cx="200" cy="150" r="135" fill="#22345c"/>
+    {gear(84,82,30,'#f59e0b')}{gear(132,46,17,'#94a3b8')}
+    <path d="M262 270V70h92v200" fill="#3b5182"/>
+    <path d="M276 90h18v18h-18zM320 90h18v18h-18zM276 126h18v18h-18zM320 126h18v18h-18zM276 162h18v18h-18zM320 162h18v18h-18z" fill="#bae6fd"/>
+    <path d="M40 270h320" stroke="#94a3b8" strokeWidth="6" strokeLinecap="round"/>
+    <path d="M150 190l-8 78h22l14-55 14 55h22l-8-78z" fill="#1e40af"/>
+    <path d="M140 128q38-22 76 0l-6 66h-64z" fill="#f97316"/>
+    <path d="M146 160h64" stroke="#fef08a" strokeWidth="7"/>
+    <path d="M214 134l30 22 20-34" fill="none" stroke="#f97316" strokeWidth="17" strokeLinecap="round" strokeLinejoin="round"/>
+    <path d="M143 134l-20 48" stroke="#f97316" strokeWidth="17" strokeLinecap="round"/>
+    <path d="M262 126l14-30" stroke="#e2e8f0" strokeWidth="9" strokeLinecap="round"/>
+    <path d="M268 80a15 15 0 1 0 22 10" fill="none" stroke="#e2e8f0" strokeWidth="8"/>
+    <circle cx="178" cy="92" r="24" fill="#f2c29b"/>
+    <path d="M150 87a28 28 0 0 1 56 0z" fill="#facc15"/><path d="M144 87h68" stroke="#facc15" strokeWidth="7" strokeLinecap="round"/>
+    <rect x="90" y="228" width="54" height="40" rx="5" fill="#dc2626"/><path d="M104 228v-10h26v10" fill="none" stroke="#dc2626" strokeWidth="6"/><path d="M90 244h54" stroke="#fff" strokeWidth="3"/>
+  </svg>
+}
+
 // ---------- 4. App หลัก ----------
 export default function App(){
   const [user,setUser] = useState(null)
@@ -827,6 +868,7 @@ export default function App(){
   if(view==='login'){
     return <div className="wrap login">
       <div className="login-brand">
+        <LoginArt />
         <h1>อาคารสุพรีม</h1>
         <p>ระบบตรวจเช็คและซ่อมบำรุงอาคาร</p>
       </div>
@@ -921,10 +963,9 @@ export default function App(){
       <div className="systems">
       {SYSTEMS.map(s=>{
         const n = records.filter(r=>r.system_key===s.key).length
-        const icon = {air:'❄️', fan:'🌀', fire:'🧯'}[s.key] || '💧'
         return <div key={s.key} className="card system">
           <button className="system-main" onClick={()=>startSystem(s.key)}>
-            <span className="system-icon">{icon}</span>
+            <MachinePic k={s.key} name={s.name} />
             <span><b>{s.no}. {s.name}</b><span className="small">{s.desc}</span><span className="small">บันทึกแล้ว {n} ครั้ง</span></span>
           </button>
         </div>
