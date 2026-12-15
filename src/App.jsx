@@ -842,17 +842,19 @@ export default function App(){
     const bySys = {}
     filtered.forEach(r=>{ (bySys[r.system_key]=bySys[r.system_key]||[]).push(r) })
     const sheetNames = {air:'Cooling Tower', cold:'COLD WATER PUMP', wastewater:'PUMP น้ำเสีย', booster:'BOOSTER PUMP', sump:'บ่อ SUMP', sanitary:'PUMP น้ำท่า', fan:'พัดลมดูดอากาศ', cdp:'CDP PCHP SCHP', fire:'FHC และ ถังดับเพลิง'}
+    // Cooling: เก็บชื่อรายการตรวจทุกข้อจากทุกงาน เพื่อตั้งเป็นหัวคอลัมน์ของตัวเอง (ลำดับตามที่เจอครั้งแรก)
+    const coolingLabels = []
+    filtered.filter(r=>r.data?.kind==='cooling').forEach(r=>{ Object.keys(r.data?.coolingRes||{}).forEach(l=>{ if(!coolingLabels.includes(l)) coolingLabels.push(l) }) })
     const keys = filterSys==='all' ? Object.keys(bySys) : [filterSys]
     keys.forEach(k=>{
       const rows=[]
       ;(bySys[k]||[]).forEach(r=>{
         const d=r.data||{}
         if(d.kind==='cooling'){
-          // Cooling: 1 เครื่องต่อ 1 แถว — รายการตรวจเช็คครบทุกข้อรวมอยู่ในแถวเดียวกัน ไม่แตกเป็นแถวแล้ว
+          // Cooling: 1 เครื่องต่อ 1 แถว — ชื่อรายการตรวจแต่ละข้อเป็นหัวคอลัมน์ของตัวเอง เช่น โครงสร้างภายใน / Ladder / Float Valve
           const cRows = d.coolingRows?.length ? d.coolingRows : (d.rows?.length ? d.rows : [{}])
-          const allItems = Object.entries(d.coolingRes||{}).map(([label,val])=>`${label}:${val||'-'}`)
           const badItems = Object.entries(d.coolingRes||{}).filter(([label,val])=>val && !OK.includes(val)).map(([label,val])=>`${label}:${val}`)
-          cRows.forEach(row=>rows.push({วันที่:fmtExportDate(r.date), เบอร์เครื่อง:row.machineNo||'', โครงการ:d.project, สถานที่:d.location, รุ่น:d.model, 'จำนวน C/T':d.ctCount, 'Water Flow':d.design?.flow, 'Hot':d.design?.hot, 'Cold':d.design?.cold, 'Wet Bulb':d.design?.wet, Reducer:d.reducer, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), ปกติ:r.ok_count, ไม่ปกติ:r.bad_count, 'รายการตรวจเช็ค':allItems.join('; '), 'รายการที่ไม่ปกติ':badItems.join('; '), รูป:row.photo_url||row.photoName||'', หมายเหตุ:row.note||d.note}))
+          cRows.forEach(row=>rows.push({วันที่:fmtExportDate(r.date), เบอร์เครื่อง:row.machineNo||'', โครงการ:d.project, สถานที่:d.location, รุ่น:d.model, 'จำนวน C/T':d.ctCount, 'Water Flow':d.design?.flow, 'Hot':d.design?.hot, 'Cold':d.design?.cold, 'Wet Bulb':d.design?.wet, Reducer:d.reducer, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), ปกติ:r.ok_count, ไม่ปกติ:r.bad_count, ...Object.fromEntries(coolingLabels.map(l=>[l, d.coolingRes?.[l]||''])), 'รายการที่ไม่ปกติ':badItems.join('; '), รูป:row.photo_url||row.photoName||'', หมายเหตุ:row.note||d.note}))
         } else if(d.kind==='fire'){
           (d.rows||[]).forEach(row=>rows.push({วันที่:fmtExportDate(r.date), ประจำเดือน:r.month, No:row.no, Description:row.description, Code:row.code, LOCATION:row.location, Room:row.room, 'เกจแรงดัน/น้ำหนัก':row.result||'', 'สายฉีด':row.hose||'', 'สิ่งกีดขวาง':row.obstacle||'', หมายเหตุ:row.note, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), รูป:row.photo_url||row.photoName||''}))
         } else {
