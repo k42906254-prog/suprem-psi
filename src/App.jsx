@@ -500,7 +500,7 @@ export default function App(){
     const checkerName = (leadChecker||'กวิน').trim()
     const newData = {...(rec.data||{}), checker:checkerName, sig2:leadSig2, status:'อนุมัติแล้ว'}
     const newRec = {...rec, checker:checkerName, status:'อนุมัติแล้ว', data:newData}
-    if(hasSheets){ const r2 = await sheetApi('save', {record:newRec}); if(!r2?.ok) console.log('อนุมัติเข้า Sheets ไม่สำเร็จ จะเก็บในเครื่องแทน') }
+    if(hasSheets){ const r2 = await sheetApi('save', {record:newRec}); if(!r2?.ok){ alert('อนุมัติไม่สำเร็จ — บันทึกลง Sheets ไม่ได้ งานนี้ยังเป็นรออนุมัติอยู่ ลองใหม่อีกครั้ง'); return } }
     try{ const all = JSON.parse(localStorage.getItem('supreme_records')||'[]'); const found = all.some(x=>x.id===rec.id); const next = found ? all.map(x=> x.id===rec.id ? newRec : x) : [...all, newRec]; localStorage.setItem('supreme_records', JSON.stringify(next)) }catch{}
     setRecords(prev=>prev.map(x=> x.id===rec.id ? newRec : x))
     setLeadSig2(''); setMsg('อนุมัติเรียบร้อย — สถานะเป็น อนุมัติแล้ว'); setApproveDone(true)
@@ -511,7 +511,7 @@ export default function App(){
     const checkerName = (leadChecker||'กวิน').trim()
     const targets = records.filter(r=>selectedIds.includes(r.id))
     const nextRecs = targets.map(rec=>{ const newData = {...(rec.data||{}), checker:checkerName, sig2:leadSig2, status:'อนุมัติแล้ว'}; return {...rec, checker:checkerName, status:'อนุมัติแล้ว', data:newData} })
-    if(hasSheets){ for(const nr of nextRecs){ try{ await sheetApi('save', {record:nr}) }catch{} } }
+    if(hasSheets){ for(const nr of nextRecs){ let ok2=false; try{ const rr = await sheetApi('save', {record:nr}); ok2 = !!rr?.ok }catch{ ok2=false } if(!ok2){ alert('อนุมัติไม่สำเร็จ — บันทึกลง Sheets ไม่ได้ งานที่เหลือยังเป็นรออนุมัติอยู่ ลองใหม่อีกครั้ง'); return } } }
     try{ const all = JSON.parse(localStorage.getItem('supreme_records')||'[]'); const byId = new Map(all.map(x=>[x.id,x])); nextRecs.forEach(nr=>byId.set(nr.id, nr)); localStorage.setItem('supreme_records', JSON.stringify([...byId.values()])) }catch{}
     setRecords(prev=>prev.map(x=>{ const f = nextRecs.find(n=>n.id===x.id); return f||x }))
     setSelectedIds([]); setLeadSig2(''); setMsg(`อนุมัติเรียบร้อย ${nextRecs.length} งาน — สถานะเป็น อนุมัติแล้วทั้งหมด`); setApproveDone(true)
@@ -662,7 +662,7 @@ export default function App(){
         const cloud = cloudRaw.map(r=>({id:r.id, ...r.data, data:r.data, photo_urls:r.photo_urls||r.data?.photo_urls||[], created_at:r.created_at, system_key:r.system_key, system_name:r.system_name, inspector:r.inspector||r.data?.inspector, checker:r.checker||r.data?.checker, date:r.date||r.data?.date, month:r.month||r.data?.month, ok_count:r.ok_count??r.data?.ok_count, bad_count:r.bad_count??r.data?.bad_count}))
         const ids = new Set(cloud.map(x=>x.id))
         const localById = new Map(local.map(x=>[x.id, x]))
-        const mergedCloud = cloud.map(c=>{ const l = localById.get(c.id); if(l && getStatus(l)==='อนุมัติแล้ว' && getStatus(c)==='รออนุมัติ') return l; return c })
+        const mergedCloud = cloud // Sheets เป็นหลัก — ข้อมูลเก่าในเครื่องห้ามทับสถานะใน Sheets
         const allMerged = [...mergedCloud, ...local.filter(x=>!ids.has(x.id))]
         const seen = new Set(); const deduped = []
         for(const r of allMerged){ const dd = r.data||r; const key = [r.system_key, r.date, r.inspector, JSON.stringify(dd.rows||dd.coolingRows||[])].join('|'); if(seen.has(key)) continue; seen.add(key); deduped.push(r) }
@@ -795,7 +795,6 @@ export default function App(){
       if(fireRows.some(r=>!r.hose)) return setSaveErr('กรุณาเลือกสายฉีด ให้ครบทุกแถว')
       if(fireRows.some(r=>!r.obstacle)) return setSaveErr('กรุณาเลือกสิ่งกีดขวาง ให้ครบทุกแถว')
     }
-    // กันบันทึกซ้ำ: งานเดิม (ระบบ+วัน+เดือน+ผู้ตรวจ+เบอร์เครื่อง/Code) มีแล้วบันทึกอีกไม่ได้
     const dupKey = (r)=> [r.system_key, r.date, r.month||'', r.inspector, JSON.stringify(((r.data?.rows||[]).map(x=>x.machineNo||x.code||'')))].join('|')
     const newRowsForDup = sys.kind==='fire' ? fireRows : sys.kind==='cooling' ? coolingRows : pumpRows
     const newKey = [sys.key, date, month||'', inspector, JSON.stringify(newRowsForDup.map(x=>x.machineNo||x.code||''))].join('|')
@@ -1090,14 +1089,25 @@ export default function App(){
     if(!confirm(`${label} ?\nลบแล้วกู้คืนไม่ได้`)) return
     if(!confirm(`ยืนยันอีกครั้ง: ${label}\nกด OK = ลบถาวร ทั้งแถว + รูปใน Storage + ข้อมูลในเครื่อง`)) return
     try{
+      const ids = new Set(targets.map(r=>r.id))
       if(hasSheets){
         for(const r of targets){ try{ await sheetApi('delete', {id:r.id, system_key:r.system_key}) }catch{} }
       }
-      const ids = new Set(targets.map(r=>r.id))
       const all = JSON.parse(localStorage.getItem('supreme_records')||'[]').filter(x=>!ids.has(x.id))
       localStorage.setItem('supreme_records', JSON.stringify(all))
-      setMsg(`ลบแล้ว ${targets.length} งาน — ${mode==='all' ? 'ประวัติว่างแล้ว ส่งออก Excel ครั้งต่อไปจะว่างด้วย' : 'งานที่เหลือยังอยู่ครบ'}`)
       await loadRecords()
+      // ตรวจซ้ำจาก Sheets ตรงๆ — ถ้างานที่สั่งลบยังอยู่ แปลว่า Sheets ลบไม่สำเร็จ ห้ามบอกว่าลบแล้ว
+      if(hasSheets){
+        const fresh = await sheetList()
+        const stillThere = (fresh||[]).filter(x=>ids.has(String(x.id)))
+        if(stillThere.length){
+          alert(`ลบใน Sheets ไม่สำเร็จ — ยังเหลือ ${stillThere.length} งาน ข้อมูลเลยกลับมาเหมือนเดิม\nลองกดล้างอีกครั้ง หรือเช็คว่า Apps Script ที่ Deploy อยู่เป็นเวอร์ชันล่าสุดหรือยัง`)
+          setMsg(`ลบไม่สำเร็จ — ยังเหลือ ${stillThere.length} งานใน Sheets`)
+          await loadRecords()
+          return
+        }
+      }
+      setMsg(`ลบแล้ว ${targets.length} งาน — ${mode==='all' ? 'ประวัติว่างแล้ว ส่งออก Excel ครั้งต่อไปจะว่างด้วย' : 'งานที่เหลือยังอยู่ครบ'}`)
     }catch(e){ alert('ลบล้มเหลว: ' + (e?.message||e)) }
   }
 
