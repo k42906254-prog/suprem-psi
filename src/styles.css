@@ -111,3 +111,7 @@ body .system-icon img{width:100%;height:100%;object-fit:cover}
 body .login-brand{background:var(--ink);justify-content:space-between;gap:16px}
 body .login-art{display:block;width:100%;flex:1;min-height:200px;max-height:340px;object-fit:cover;border-radius:12px}
 body svg.login-art{object-fit:contain}
+/* phones: never wider than the screen */
+html,body{max-width:100%;min-width:0;overflow-x:clip}
+body #root,body .wrap:not(.login){width:100%;min-width:0;margin-left:auto;margin-right:auto}
+body .card{min-width:0;overflow-wrap:anywhere}

@@ -391,9 +391,10 @@ function SigPad({value, onChange, label}){
   return <div className="field"><label>{label}</label><canvas ref={ref} width={720} height={260} style={{width:'100%',height:110,border:'1px solid #e2e8f0',borderRadius:10,background:'#fff',touchAction:'none'}} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerLeave={end} /><button type="button" className="btn btn-ghost" style={{marginTop:6}} onClick={()=>{ const c=ref.current; c.getContext('2d').clearRect(0,0,720,260); onChange('') }}>ล้างลายเซ็น</button></div>
 }
 
-function BottomNav({view, setView, admin}){
+function BottomNav({view, setView, admin, onLogout}){
   const items = [['dashboard','🏠','หน้าหลัก'],['pending','⏳','รออนุมัติ'], ...(admin ? [['qr','📷','QR Code'],['history','📁','ประวัติ']] : [])]
-  return <nav className="nav">{items.map(([k,icon,text])=><button key={k} className={view===k?'active':''} onClick={()=>setView(k)}><span>{icon}</span>{text}</button>)}</nav>
+  if(onLogout) items[0] = ['logout','🚪','ออกจากระบบ']
+  return <nav className="nav">{items.map(([k,icon,text])=><button key={k} className={view===k?'active':''} onClick={()=>k==='logout' ? onLogout() : setView(k)}><span>{icon}</span>{text}</button>)}</nav>
 }
 
 // ---------- กราฟความคืบหน้าเดือนนี้ ----------
@@ -475,6 +476,11 @@ function LoginArt(){
 // ---------- 4. App หลัก ----------
 export default function App(){
   const [user,setUser] = useState(null)
+  const [justSaved,setJustSaved] = useState(false)
+  function logout(){
+    setUser(null); setJustSaved(false); setView('login'); setMsg(''); setDetail(null); setAuthPass(''); setHighlightMachine('')
+    window.history.replaceState(null, '', window.location.pathname)
+  }
   useEffect(()=>{
     document.querySelectorAll('.tablewrap table').forEach(t=>{
       const heads = [...t.querySelectorAll('thead th')].map(h=>h.textContent)
@@ -809,7 +815,7 @@ export default function App(){
     try{
       const all = JSON.parse(localStorage.getItem('supreme_records')||'[]'); all.unshift(rec); localStorage.setItem('supreme_records', JSON.stringify(all))
     }catch{}
-    setMsg(saveStatus==='อนุมัติแล้ว' ? 'บันทึก + ปิดงานเรียบร้อย' : 'ส่งให้กวินตรวจสอบแล้ว — สถานะ: รออนุมัติ (ช่างเซ็นแล้ว รอกวินเซ็นอนุมัติ)'); await loadRecords(); setView(user?.role==='admin' ? 'history' : 'dashboard'); window.scrollTo({top:0})
+    setMsg(saveStatus==='อนุมัติแล้ว' ? 'บันทึก + ปิดงานเรียบร้อย' : 'ส่งให้กวินตรวจสอบแล้ว — สถานะ: รออนุมัติ (ช่างเซ็นแล้ว รอกวินเซ็นอนุมัติ)'); await loadRecords(); setJustSaved(true); setView(user?.role==='admin' ? 'history' : 'dashboard'); window.scrollTo({top:0})
   }
   function exportExcel(){
     const filtered = [...filteredRecords()].sort((a,b)=> (a.date||'').localeCompare(b.date||'') || (a.created_at||'').localeCompare(b.created_at||''))
@@ -928,7 +934,7 @@ export default function App(){
         })}
       </div>
       {filteredQr.length===0 && <div className="card">ไม่เจอเบอร์เครื่องที่ค้นหา</div>}
-      <BottomNav view={view} setView={setView} admin={user?.role==='admin'} />
+      <BottomNav view={view} setView={setView} admin={user?.role==='admin'} onLogout={justSaved && user?.role!=='admin' ? logout : null} />
     </div>
   }
 
@@ -944,7 +950,7 @@ export default function App(){
         <div className="card"><b>📄 เอกสารที่รออนุมัติ ({myPending.length} งาน)</b><div className="small">เห็นเฉพาะงานของตัวเองที่ส่งไปแล้ว รอกวินอนุมัติ</div></div>
         {myPending.length===0 && <div className="card">ยังไม่มีเอกสารรออนุมัติ — สแกน QR ที่หน้าเครื่องเพื่อเริ่มตรวจงานได้เลย</div>}
         {myPending.map(r=><div key={r.id} className="card"><div style={{display:'flex',justifyContent:'space-between'}}><b>{r.system_name||r.system_key}</b><span className="chip">รออนุมัติ</span></div><div className="small">{r.date||''} • ผู้ตรวจ: {r.inspector||''}</div><div style={{marginTop:10}}><button className="btn btn-ghost" style={{width:'100%'}} onClick={()=>{ setDetail(r); setView('pending') }}>ดูรายละเอียด →</button></div></div>)}
-        <BottomNav view={view} setView={setView} admin={user?.role==='admin'} />
+        <BottomNav view={view} setView={setView} admin={user?.role==='admin'} onLogout={justSaved && user?.role!=='admin' ? logout : null} />
       </div>
     }
     return <div className="wrap">
@@ -1001,7 +1007,7 @@ export default function App(){
         </div>
         <button className="btn btn-ghost" style={{width:'100%',marginTop:8}} onClick={()=>{ setShowScanner(false); stopScanner() }}>ปิดกล้อง</button>
       </div></div>}
-      <BottomNav view={view} setView={setView} admin={user?.role==='admin'} />
+      <BottomNav view={view} setView={setView} admin={user?.role==='admin'} onLogout={justSaved && user?.role!=='admin' ? logout : null} />
     </div>
   }
 
@@ -1055,7 +1061,7 @@ export default function App(){
         </div>}
         {user?.role!=='admin' && <p className="small" style={{background:'#f1f5f9',padding:'10px',borderRadius:10}}>งานนี้รอกวิน (หัวหน้าทีมวิศวกรรม) ตรวจสอบและเซ็นอนุมัติ — ช่างไม่ต้องทำอะไรเพิ่มแล้ว</p>}
       </div></div>}
-      <BottomNav view={view} setView={setView} admin={user?.role==='admin'} />
+      <BottomNav view={view} setView={setView} admin={user?.role==='admin'} onLogout={justSaved && user?.role!=='admin' ? logout : null} />
     </div>
   }
   async function clearHistory(mode){
@@ -1163,7 +1169,7 @@ export default function App(){
         {getStatus(detail)==='อนุมัติแล้ว' && <p className="small" style={{background:'#dcfce7',padding:'10px',borderRadius:10}}>✅ อนุมัติแล้ว — หัวหน้าตรวจสอบและเซ็นปิดงานเรียบร้อย</p>}
         {detail.data?.note && <p>หมายเหตุรวม: {detail.data.note}</p>}
       </div></div>}
-      <BottomNav view={view} setView={setView} admin={user?.role==='admin'} />
+      <BottomNav view={view} setView={setView} admin={user?.role==='admin'} onLogout={justSaved && user?.role!=='admin' ? logout : null} />
     </div>
   }
 
@@ -1265,6 +1271,6 @@ export default function App(){
       <button className="btn btn-red" style={{width:'100%',marginTop:12}} onClick={saveForm}>บันทึกข้อมูล</button>
       <p className="small" style={{textAlign:'center',marginTop:8}}>{hasSheets?'บันทึกเข้า Google Sheets + รูปเข้า Google Drive':'บันทึกเข้า Google Sheets + สำรองในเครื่องนี้ด้วย'} </p>
     </div>
-    <BottomNav view={view} setView={setView} admin={user?.role==='admin'} />
+    <BottomNav view={view} setView={setView} admin={user?.role==='admin'} onLogout={justSaved && user?.role!=='admin' ? logout : null} />
   </div>
 }
