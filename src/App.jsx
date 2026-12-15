@@ -16,8 +16,8 @@
 // ============================================================
 import { useEffect, useMemo, useRef, useState } from 'react'
 const SHEET_URL = 'https://script.google.com/macros/s/AKfycbxmJtJfhS_07VwIu0JkCzdfAuH2T2K7I1sKEvBGCU8X1RU-Yq90JvNJCJKe7l4grpz1/exec'
-// แปลงวันที่ทุกแบบ (2026-12-15T14:49 / Tue Dec 15 2026 14:49:00 / 2026-12-15) -> 15-12-2026 14:49
-const fmtExportDate = (v) => { if(!v) return ''; const s = String(v).trim(); let y='',mo='',da='',hh='',mi=''; if(s.includes('T')){ const a=s.slice(0,16).split('T'); const d=a[0].split('-'); y=d[0]; mo=d[1]; da=d[2]; const tm=(a[1]||'').split(':'); hh=tm[0]||'00'; mi=tm[1]||'00' } else { const dd = new Date(s); if(isNaN(dd)) return s; y=String(dd.getFullYear()); mo=String(dd.getMonth()+1).padStart(2,'0'); da=String(dd.getDate()).padStart(2,'0'); hh=String(dd.getHours()).padStart(2,'0'); mi=String(dd.getMinutes()).padStart(2,'0') } return `${da}-${mo}-${y} ${hh}:${mi}` }
+// แปลงวันที่ทุกแบบ -> 15-12-2026 14:49 (เช็ค ISO ด้วย regex อย่าเช็คแค่มีตัว T เพราะ Tue มี T)
+const fmtExportDate = (v) => { if(!v) return ''; const s = String(v).trim(); if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)){ const a=s.slice(0,16).split('T'); const d=a[0].split('-'); const tm=(a[1]||'').split(':'); return `${d[2]}-${d[1]}-${d[0]} ${tm[0]||'00'}:${tm[1]||'00'}` } if(/^\d{4}-\d{2}-\d{2}$/.test(s)){ const d=s.split('-'); return `${d[2]}-${d[1]}-${d[0]}` } const dd = new Date(s); if(isNaN(dd)) return s; const y=String(dd.getFullYear()); const mo=String(dd.getMonth()+1).padStart(2,'0'); const da=String(dd.getDate()).padStart(2,'0'); const hh=String(dd.getHours()).padStart(2,'0'); const mi=String(dd.getMinutes()).padStart(2,'0'); return `${da}-${mo}-${y} ${hh}:${mi}` }
 const hasSupabase = false
 const hasSheets = true
 // ---------- Google Sheets API (Apps Script) ----------
@@ -591,6 +591,7 @@ export default function App(){
   const [detail,setDetail] = useState(null)
   const [msg,setMsg] = useState('')
   const [saveErr,setSaveErr] = useState('')
+  const [isSaving,setIsSaving] = useState(false)
   const [qrBase,setQrBase] = useState('')
   const [qrSearch,setQrSearch] = useState('')
   const [qrFilter,setQrFilter] = useState('all')
@@ -764,6 +765,7 @@ export default function App(){
     return {ok, bad}
   }
 
+  const saveLockRef = useRef(false)
   async function saveForm(){
     setSaveErr(''); setMsg('')
     if(!date) return setSaveErr('กรุณาเลือกวันที่ + เวลาตรวจ')
@@ -781,6 +783,7 @@ export default function App(){
       { const mi = missingPhotoRowIndex(pumpRows); if(mi!==-1) return setSaveErr(`แถวที่ ${mi+1} (${pumpRows[mi]?.machineNo||''}) ยังไม่มีรูป — 1 เครื่อง = 1 รูป ต้องแนบรูปก่อนบันทึก`) }
       if(hasDupPhoto(pumpRows)) return setSaveErr('มีรูปซ้ำกัน — 1 เครื่อง = 1 รูป ห้ามใช้รูปเดียวกันซ้ำ')
       if(pumpRows.some(r=>!r.control||!r.heat||!r.vibration)) return setSaveErr('กรุณาเลือก ชุดคอนโทรล / ความร้อน / สั่นสะเทือน ให้ครบทุกแถว')
+      if(pumpRows.some(r=>[r.voltR,r.voltS,r.voltT,r.ampR,r.ampS,r.ampT].some(v=>!String(v??'').trim()))) return setSaveErr('กรุณากรอก VOLT R/S/T และ กระแส R/S/T ให้ครบทุกแถว — ช่องว่างบันทึกไม่ได้')
       if(sys.kind==='fan' && pumpRows.some(r=>!r.belt||!r.filter)) return setSaveErr('กรุณาเลือก สายพาน / ฟิลเตอร์ ให้ครบทุกแถว')
     }
     if(sys.kind==='fire'){
@@ -792,6 +795,13 @@ export default function App(){
       if(fireRows.some(r=>!r.hose)) return setSaveErr('กรุณาเลือกสายฉีด ให้ครบทุกแถว')
       if(fireRows.some(r=>!r.obstacle)) return setSaveErr('กรุณาเลือกสิ่งกีดขวาง ให้ครบทุกแถว')
     }
+    // กันบันทึกซ้ำ: งานเดิม (ระบบ+วัน+เดือน+ผู้ตรวจ+เบอร์เครื่อง/Code) มีแล้วบันทึกอีกไม่ได้
+    const dupKey = (r)=> [r.system_key, r.date, r.month||'', r.inspector, JSON.stringify(((r.data?.rows||[]).map(x=>x.machineNo||x.code||'')))].join('|')
+    const newRowsForDup = sys.kind==='fire' ? fireRows : sys.kind==='cooling' ? coolingRows : pumpRows
+    const newKey = [sys.key, date, month||'', inspector, JSON.stringify(newRowsForDup.map(x=>x.machineNo||x.code||''))].join('|')
+    if(records.some(r=>dupKey(r)===newKey)) return setSaveErr('งานนี้บันทึกไปแล้ว — บันทึกซ้ำไม่ได้')
+    if(saveLockRef.current) return setSaveErr('กำลังบันทึกอยู่ — อย่ากดซ้ำ')
+    saveLockRef.current = true; setIsSaving(true)
     let photo_urls=[]
     let finalPumpRows = pumpRows
     let finalFireRows = fireRows
@@ -801,8 +811,8 @@ export default function App(){
       else if(sys.kind==='fire'){ finalFireRows = await uploadRowPhotos(fireRows); setFireRows(finalFireRows); photo_urls = finalFireRows.map(r=>r.photo_url).filter(Boolean) }
       else if(sys.kind==='cooling'){ finalCoolingRows = await uploadRowPhotos(coolingRows); setCoolingRows(finalCoolingRows); photo_urls = finalCoolingRows.map(r=>r.photo_url).filter(Boolean) }
       else { photo_urls = await uploadPhotos() }
-    }catch(err){ return setSaveErr(err.message) }
-    if(!sig1) return setSaveErr('กรุณาเซ็นลายเซ็นผู้ตรวจ (ช่างเซ็น) ก่อนกดบันทึก')
+    }catch(err){ saveLockRef.current=false; setIsSaving(false); return setSaveErr(err.message) }
+    if(!sig1){ saveLockRef.current=false; setIsSaving(false); return setSaveErr('กรุณาเซ็นลายเซ็นผู้ตรวจ (ช่างเซ็น) ก่อนกดบันทึก') }
     const saveStatus = sig2 ? 'อนุมัติแล้ว' : 'รออนุมัติ'
     const payload = {kind:sys.kind, date, month, inspector, checker, project, location, model, ctCount, design, reducer, belt, gear, fanInfo, coolingRes, coolingRows: sys.kind==='cooling' ? finalCoolingRows : [], rows: sys.kind==='fire'?finalFireRows: sys.kind==='cooling'?finalCoolingRows: finalPumpRows, note, sig1, sig2, photo_urls, status:saveStatus}
     const {ok,bad} = countResults(payload)
@@ -817,7 +827,7 @@ export default function App(){
     try{
       const all = JSON.parse(localStorage.getItem('supreme_records')||'[]'); all.unshift(rec); localStorage.setItem('supreme_records', JSON.stringify(all))
     }catch{}
-    setMsg(saveStatus==='อนุมัติแล้ว' ? 'บันทึก + ปิดงานเรียบร้อย' : 'ส่งให้กวินตรวจสอบแล้ว — สถานะ: รออนุมัติ (ช่างเซ็นแล้ว รอกวินเซ็นอนุมัติ)'); await loadRecords(); setJustSaved(true); setView(user?.role==='admin' ? 'history' : 'dashboard'); window.scrollTo({top:0})
+    setMsg(saveStatus==='อนุมัติแล้ว' ? 'บันทึก + ปิดงานเรียบร้อย' : 'ส่งให้กวินตรวจสอบแล้ว — สถานะ: รออนุมัติ (ช่างเซ็นแล้ว รอกวินเซ็นอนุมัติ)'); await loadRecords(); setJustSaved(true); saveLockRef.current=false; setIsSaving(false); setView(user?.role==='admin' ? 'history' : 'dashboard'); window.scrollTo({top:0})
   }
   function exportExcel(){
     const filtered = [...filteredRecords()].sort((a,b)=> (a.date||'').localeCompare(b.date||'') || (a.created_at||'').localeCompare(b.created_at||''))
@@ -1270,7 +1280,7 @@ export default function App(){
       <div className="field"><label>หมายเหตุรวม</label><textarea rows={3} value={note} onChange={e=>setNote(e.target.value)} placeholder="ข้อที่ต้องแก้ไข / หมายเหตุ" /></div>
       <SigPad label="ลายเซ็นผู้ตรวจ (ช่างเซ็น) *" value={sig1} onChange={setSig1} />
       {canSeeLeadAndSig ? <><SigPad label="ลายเซ็นผู้ตรวจสอบ (หัวหน้าทีมวิศวกรรม - กวินเซ็นปิดงาน)" value={sig2} onChange={setSig2} /></> : <p className="small" style={{background:'#fefce8',padding:'10px',borderRadius:10}}>✅ เซ็นลายเซ็นของตัวเองข้างบน แล้วกดบันทึก — ระบบจะส่งไปให้กวิน (หัวหน้าทีมวิศวกรรม) ตรวจสอบและเซ็นปิดงานต่อ ไม่ต้องรอเซ็นของหัวหน้า</p>}
-      <button className="btn btn-red" style={{width:'100%',marginTop:12}} onClick={saveForm}>บันทึกข้อมูล</button>
+      <button className="btn btn-red" style={{width:'100%',marginTop:12}} onClick={saveForm} disabled={isSaving}>{isSaving?'กำลังบันทึก...':'บันทึกข้อมูล'}</button>
       <p className="small" style={{textAlign:'center',marginTop:8}}>{hasSheets?'บันทึกเข้า Google Sheets + รูปเข้า Google Drive':'บันทึกเข้า Google Sheets + สำรองในเครื่องนี้ด้วย'} </p>
     </div>
     <BottomNav view={view} setView={setView} admin={user?.role==='admin'} onLogout={justSaved && user?.role!=='admin' ? logout : null} />
