@@ -852,9 +852,10 @@ export default function App(){
         const d=r.data||{}
         if(d.kind==='cooling'){
           // Cooling: 1 เครื่องต่อ 1 แถว — ชื่อรายการตรวจแต่ละข้อเป็นหัวคอลัมน์ของตัวเอง เช่น โครงสร้างภายใน / Ladder / Float Valve (ไม่มีคอลัมน์ ปกติ / ไม่ปกติ แล้ว)
+          // รุ่นกับชั้น เก็บไว้ในแถวของแต่ละเครื่อง (row.model / row.location) ไม่ได้อยู่ที่หัวงาน ต้องดึงจากแถวก่อน
           const cRows = d.coolingRows?.length ? d.coolingRows : (d.rows?.length ? d.rows : [{}])
           const badItems = Object.entries(d.coolingRes||{}).filter(([label,val])=>val && !OK.includes(val)).map(([label,val])=>`${label}:${val}`)
-          cRows.forEach(row=>rows.push({วันที่:fmtExportDate(r.date), เบอร์เครื่อง:row.machineNo||'', โครงการ:d.project, สถานที่:d.location, รุ่น:d.model, 'จำนวน C/T':d.ctCount, 'Water Flow':d.design?.flow, 'Hot':d.design?.hot, 'Cold':d.design?.cold, 'Wet Bulb':d.design?.wet, Reducer:d.reducer, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), ...Object.fromEntries(coolingLabels.map(l=>[l, d.coolingRes?.[l]||''])), 'รายการที่ไม่ปกติ':badItems.join('; '), รูป:row.photo_url||row.photoName||'', หมายเหตุ:row.note||d.note}))
+          cRows.forEach(row=>rows.push({วันที่:fmtExportDate(r.date), เบอร์เครื่อง:row.machineNo||'', โครงการ:d.project, สถานที่:row.location||d.location||'', รุ่น:row.model||d.model||'', 'จำนวน C/T':d.ctCount, 'Water Flow':d.design?.flow, 'Hot':d.design?.hot, 'Cold':d.design?.cold, 'Wet Bulb':d.design?.wet, Reducer:d.reducer, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), ...Object.fromEntries(coolingLabels.map(l=>[l, d.coolingRes?.[l]||''])), 'รายการที่ไม่ปกติ':badItems.join('; '), รูป:row.photo_url||row.photoName||'', หมายเหตุ:row.note||d.note}))
         } else if(d.kind==='fire'){
           (d.rows||[]).forEach(row=>rows.push({วันที่:fmtExportDate(r.date), ประจำเดือน:r.month, No:row.no, Description:row.description, Code:row.code, LOCATION:row.location, Room:row.room, 'เกจแรงดัน/น้ำหนัก':row.result||'', 'สายฉีด':row.hose||'', 'สิ่งกีดขวาง':row.obstacle||'', หมายเหตุ:row.note, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), รูป:row.photo_url||row.photoName||''}))
         } else {
@@ -1137,7 +1138,7 @@ export default function App(){
     const list = filteredRecords()
     return <div className="wrap">
       <header className="page-head">
-        <h1>ประวัติการตรวจ <span className="small" style={{color:'#64748b',fontWeight:400}}>v15-12-C2</span></h1>
+        <h1>ประวัติการตรวจ <span className="small" style={{color:'#64748b',fontWeight:400}}>v15-12-C3</span></h1>
         {user?.role==='admin' && <button className="btn btn-green" onClick={exportExcel}>ส่งออก Excel</button>}
       </header>
       <div className="tiles">
