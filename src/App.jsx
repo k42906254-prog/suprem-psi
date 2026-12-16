@@ -72,7 +72,7 @@ const uid = () => Math.random().toString(36).slice(2,10)
 const OK = ['ปกติ','ไม่มี','อัดจาระบีเพิ่ม']
 
 // ---------- 1. ระบบ 1-8 ----------
-const APP_VERSION = 'v16-12-D3'
+const APP_VERSION = 'v16-12-D4'
 const SYSTEMS = [
   {key:'air', no:'1', name:'Cooling Tower', kind:'cooling', desc:'แบบฟอร์ม Liang Chi'},
   {key:'cold', no:'2', name:'COLD WATER PUMP', kind:'pump', desc:'ปั๊มน้ำเย็น'},
@@ -929,6 +929,19 @@ export default function App(){
         return {buffer:arr, ext: url.includes('png')?'png':'jpeg'}
       }
       const idMatch = url.match(/[?&]id=([^&]+)/) || url.match(/\/d\/([^\/]+)/)
+      // 1) ขอรูปผ่าน Apps Script ของตัวเอง (มีสิทธิ์อ่าน Drive) — ไม่ติด CORS แบบดึงตรงจากเบราว์เซอร์
+      if(idMatch){
+        try{
+          const j = await sheetApi('getPhoto', {id:idMatch[1]})
+          if(j && j.ok && j.base64){
+            const bin = atob(j.base64)
+            const arr = new Uint8Array(bin.length)
+            for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i)
+            if(arr.length>1000) return {buffer:arr, ext: (j.mime||'').includes('png')?'png':'jpeg'}
+          }
+        }catch(e){}
+      }
+      // 2) สำรอง: ดึงตรงจาก Drive
       const tries = []
       if(idMatch) tries.push(`https://drive.google.com/thumbnail?id=${idMatch[1]}&sz=w800`)
       tries.push(url)
