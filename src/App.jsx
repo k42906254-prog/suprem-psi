@@ -72,7 +72,7 @@ const uid = () => Math.random().toString(36).slice(2,10)
 const OK = ['ปกติ','ไม่มี','อัดจาระบีเพิ่ม']
 
 // ---------- 1. ระบบ 1-8 ----------
-const APP_VERSION = 'v15-12-C7'
+const APP_VERSION = 'v16-12-D1'
 const SYSTEMS = [
   {key:'air', no:'1', name:'Cooling Tower', kind:'cooling', desc:'แบบฟอร์ม Liang Chi'},
   {key:'cold', no:'2', name:'COLD WATER PUMP', kind:'pump', desc:'ปั๊มน้ำเย็น'},
@@ -907,7 +907,8 @@ export default function App(){
   const totalBad = records.reduce((a,r)=>a+(r.bad_count||0),0)
 
   if(view==='login'){
-    return <div className="wrap login">
+    return <div className="wrap login-wrap">
+      <div className="login">
       <div className="login-brand">
         <LoginArt />
         <h1>อาคารสุพรีม</h1>
@@ -923,8 +924,8 @@ export default function App(){
           <button className={authMode==='face'?'btn btn-red':'btn btn-ghost'} style={{flex:1}} onClick={()=>setAuthMode('face')}>📷 สแกนหน้า</button>
         </div>
         <form onSubmit={handleAuth}>
-          <div className="field"><label>ชื่อช่าง *</label><input value={authEmail} onChange={e=>setAuthEmail(e.target.value)} required /></div>
-          <div className="field"><label>รหัสผ่าน</label><input type="password" value={authPass} onChange={e=>setAuthPass(e.target.value)} required /></div>
+          <div className="field"><label>ชื่อช่าง *</label><input value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="พิมพ์ชื่อช่างที่สมัครไว้ เช่น กวิน / Kawin" required /></div>
+          <div className="field"><label>รหัสผ่าน</label><input type="password" value={authPass} onChange={e=>setAuthPass(e.target.value)} placeholder="อย่างน้อย 6 ตัว" required /></div>
           {authMode==='signup' && <p className="small">พิมพ์ชื่อช่างได้ทั้งไทยและอังกฤษ เช่น <b>กวิน</b> / <b>Kawin</b> — จำชื่อกับรหัสไว้ใช้เข้าเลย</p>}
           {authErr && <div className="err">{authErr}</div>}
           {authMsg && <div className="okbox">{authMsg}</div>}
@@ -940,6 +941,7 @@ export default function App(){
           <button className="btn btn-red" style={{width:'100%',marginTop:10}}>{authMode==='signup'?'สร้างบัญชีช่าง':'เข้าสู่ระบบ'}</button>
         </form>
         <p className="small" style={{marginTop:10}}>เปิดใน Chrome / Safari บนมือถือ แล้วอนุญาตกล้องเมื่อเบราว์เซอร์ถาม กล้องจะใช้งานได้เพราะเว็บนี้เป็น https</p>
+      </div>
       </div>
       </div>
     </div>
@@ -1005,12 +1007,12 @@ export default function App(){
       <section className="summary">
         <h1>ภาพรวมการตรวจเช็ค</h1>
         <div className="stats">
-          <button onClick={()=>setView('pending')}><b className="warn">{records.filter(r=>getStatus(r)==='รออนุมัติ').length}</b>งานรออนุมัติ</button>
-          <button onClick={()=>{ setFilterResult('ok'); setView('history') }}><b className="good">{totalOk}</b>ข้อที่ปกติ</button>
-          <button onClick={()=>{ setFilterResult('bad'); setView('history') }}><b className="danger">{totalBad}</b>ข้อที่ไม่ปกติ</button>
+          <button className="stat" onClick={()=>setView('pending')}><b className="warn">{records.filter(r=>getStatus(r)==='รออนุมัติ').length}</b><span>งานรออนุมัติ</span></button>
+          <button className="stat" onClick={()=>{ setFilterResult('ok'); setView('history') }}><b className="good">{totalOk}</b><span>ข้อที่ปกติ</span></button>
+          <button className="stat" onClick={()=>{ setFilterResult('bad'); setView('history') }}><b className="danger">{totalBad}</b><span>ข้อที่ไม่ปกติ</span></button>
         </div>
       </section>
-      <h2>เลือกระบบที่จะตรวจ</h2>
+      <h2 className="systems-title">เลือกระบบที่จะตรวจ</h2>
       <input ref={qrFileRef} type="file" accept="image/*" capture="environment" style={{position:'absolute',opacity:0,width:1,height:1,pointerEvents:'none'}} onChange={handleQrPhoto} />
       <div className="systems">
       {SYSTEMS.map(s=>{
