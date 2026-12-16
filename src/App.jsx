@@ -15,7 +15,7 @@
 //  1 เครื่อง = 1 รูป / Code+เบอร์เครื่องล็อคจาก QR / ไม่มีปุ่มเพิ่มแถว
 // ============================================================
 import { useEffect, useMemo, useRef, useState } from 'react'
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbxmJtJfhS_07VwIu0JkCzdfAuH2T2K7I1sKEvBGCU8X1RU-Yq90JvNJCJKe7l4grpz1/exec'
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycby1zPIm32KgoK0SUZRtHqIzmHhARTCrI5LNKmZQhFnMqIxSIe_mzvmTeBG7weQtzmXq/exec'
 // แปลงวันที่ทุกแบบ -> 15-12-2026 14:49 (เช็ค ISO ด้วย regex อย่าเช็คแค่มีตัว T เพราะ Tue มี T)
 const fmtExportDate = (v) => { if(!v) return ''; const s = String(v).trim(); if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)){ const a=s.slice(0,16).split('T'); const d=a[0].split('-'); const tm=(a[1]||'').split(':'); return `${d[2]}-${d[1]}-${d[0]} ${tm[0]||'00'}:${tm[1]||'00'}` } if(/^\d{4}-\d{2}-\d{2}$/.test(s)){ const d=s.split('-'); return `${d[2]}-${d[1]}-${d[0]}` } const dd = new Date(s); if(isNaN(dd)) return s; const y=String(dd.getFullYear()); const mo=String(dd.getMonth()+1).padStart(2,'0'); const da=String(dd.getDate()).padStart(2,'0'); const hh=String(dd.getHours()).padStart(2,'0'); const mi=String(dd.getMinutes()).padStart(2,'0'); return `${da}-${mo}-${y} ${hh}:${mi}` }
 const hasSupabase = false
@@ -72,7 +72,7 @@ const uid = () => Math.random().toString(36).slice(2,10)
 const OK = ['ปกติ','ไม่มี','อัดจาระบีเพิ่ม']
 
 // ---------- 1. ระบบ 1-8 ----------
-const APP_VERSION = 'v16-12-D4'
+const APP_VERSION = 'v16-12-D5'
 const SYSTEMS = [
   {key:'air', no:'1', name:'Cooling Tower', kind:'cooling', desc:'แบบฟอร์ม Liang Chi'},
   {key:'cold', no:'2', name:'COLD WATER PUMP', kind:'pump', desc:'ปั๊มน้ำเย็น'},
