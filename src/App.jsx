@@ -72,7 +72,7 @@ const uid = () => Math.random().toString(36).slice(2,10)
 const OK = ['ปกติ','ไม่มี','อัดจาระบีเพิ่ม']
 
 // ---------- 1. ระบบ 1-8 ----------
-const APP_VERSION = 'v16-12-D5-3'
+const APP_VERSION = 'v16-12-D5-4'
 const SYSTEMS = [
   {key:'air', no:'1', name:'Cooling Tower', kind:'cooling', desc:'แบบฟอร์ม Liang Chi'},
   {key:'cold', no:'2', name:'COLD WATER PUMP', kind:'pump', desc:'ปั๊มน้ำเย็น'},
@@ -803,7 +803,7 @@ export default function App(){
       if(hasDupPhoto(pumpRows)) return setSaveErr('มีรูปซ้ำกัน — 1 เครื่อง = 1 รูป ห้ามใช้รูปเดียวกันซ้ำ')
       if(pumpRows.some(r=>!r.control||!r.heat||!r.vibration)) return setSaveErr('กรุณาเลือก ชุดคอนโทรล / ความร้อน / สั่นสะเทือน ให้ครบทุกแถว')
       if(pumpRows.some(r=>[r.voltR,r.voltS,r.voltT,r.ampR,r.ampS,r.ampT].some(v=>!String(v??'').trim()))) return setSaveErr('กรุณากรอก VOLT R/S/T และ กระแส R/S/T ให้ครบทุกแถว — ช่องว่างบันทึกไม่ได้')
-      if(sys.kind==='fan' && pumpRows.some(r=>!r.belt||!r.filter)) return setSaveErr('กรุณาเลือก สายพาน / ฟิลเตอร์ ให้ครบทุกแถว')
+      if(sys.kind==='fan' && pumpRows.some(r=>!r.belt||!r.filter)) return setSaveErr('กรุณาเลือก สายพาน / เสียงลูกปืน ให้ครบทุกแถว')
     }
     if(sys.kind==='fire'){
       { const mi = missingPhotoRowIndex(fireRows); if(mi!==-1) return setSaveErr(`แถวที่ ${mi+1} (${fireRows[mi]?.code||''}) ยังไม่มีรูป — 1 จุด = 1 รูป ต้องแนบรูปก่อนบันทึก`) }
@@ -1369,7 +1369,7 @@ export default function App(){
 
     {(sys.kind==='pump'||sys.kind==='fan') && <div className="card">
       <p className="small" style={{background:'#fefce8',padding:'8px',borderRadius:8}}>กฎรูป: 1 เครื่อง = 1 รูป ห้ามใช้รูปเดียวกันซ้ำ</p><h3>รายการเครื่อง {highlightMachine && <span style={{background:'#fef08a', padding:'2px 8px', borderRadius:999, fontSize:12}}>มาจาก QR: {highlightMachine}</span>}</h3>
-      <div className="tablewrap"><table className="machine-form"><thead><tr><th>เบอร์เครื่อง *</th><th>รุ่น</th><th>สถานที่</th><th>KW</th><th>VOLT R/S/T</th><th>ชุดคอนโทรล *</th><th>กระแส R/S/T</th><th>ความร้อน *</th><th>สั่นสะเทือน *</th>{systemKey==='booster' && <th>เกจวัดแรงลม (psi) *</th>}{sys.kind==='fan'&&<><th>สายพาน *</th><th>ฟิลเตอร์ *</th></>}<th>หมายเหตุ</th><th>รูป *</th><th></th></tr></thead>
+      <div className="tablewrap"><table className="machine-form"><thead><tr><th>เบอร์เครื่อง *</th><th>รุ่น</th><th>สถานที่</th><th>KW</th><th>VOLT R/S/T</th><th>ชุดคอนโทรล *</th><th>กระแส R/S/T</th><th>ความร้อน *</th><th>สั่นสะเทือน *</th>{systemKey==='booster' && <th>เกจวัดแรงลม (psi) *</th>}{sys.kind==='fan'&&<><th>สายพาน *</th><th>เสียงลูกปืน *</th></>}<th>หมายเหตุ</th><th>รูป *</th><th></th></tr></thead>
       <tbody>{pumpRows.map((r,idx)=><tr key={r.id||idx} style={r.machineNo && r.machineNo===highlightMachine ? {background:'#fefce8', outline:'2px solid #eab308'} : {}}>
         <td data-label="เบอร์เครื่อง *"><select disabled={!!highlightMachine} title={highlightMachine ? `ล็อคจาก QR: ${highlightMachine} แก้ไขไม่ได้` : ''} value={r.machineNo||''} onChange={e=>{ const v=e.target.value; const pre=(PUMP_PRESETS[systemKey]||[]).find(p=>p.machineNo===v); setPumpRows(prev=>prev.map((x,i)=>i===idx?{...x, machineNo:v, model:pre?.model||x.model||'', location:pre?.location||x.location||'', kw:x.kw||pre?.kw||''}:x)) }}><option value="">-- เลือก --</option>{(PUMP_PRESETS[systemKey]||[]).map(p=><option key={p.machineNo} value={p.machineNo}>{p.machineNo}</option>)}</select>{r.machineNo==='__custom' && <input placeholder="กรอกเบอร์เอง" onChange={e=>setPumpRows(prev=>prev.map((x,i)=>i===idx?{...x, machineNo:e.target.value}:x))} />}</td>
         <td data-label="รุ่น"><input value={r.model||''} onChange={e=>setPumpRows(prev=>prev.map((x,i)=>i===idx?{...x,model:e.target.value}:x))} /></td>
@@ -1381,7 +1381,7 @@ export default function App(){
         <td data-label="ความร้อน *"><select value={r.heat||''} onChange={e=>setPumpRows(prev=>prev.map((x,i)=>i===idx?{...x,heat:e.target.value}:x))}><option value="">--</option><option>ปกติ</option><option>ไม่ปกติ</option></select></td>
         <td data-label="สั่นสะเทือน *"><select value={r.vibration||''} onChange={e=>setPumpRows(prev=>prev.map((x,i)=>i===idx?{...x,vibration:e.target.value}:x))}><option value="">--</option><option>ปกติ</option><option>สั่นเล็กน้อย</option><option>มาก</option></select></td>
         {systemKey==='booster' && <td data-label="เกจวัดแรงลม (psi) *"><input placeholder="psi" value={r.airPsi||''} onChange={e=>setPumpRows(prev=>prev.map((x,i)=>i===idx?{...x,airPsi:e.target.value}:x))} /></td>}
-        {sys.kind==='fan'&&<><td data-label="สายพาน *"><select value={r.belt||''} onChange={e=>setPumpRows(prev=>prev.map((x,i)=>i===idx?{...x,belt:e.target.value}:x))}><option value="">--</option><option>ปกติ</option><option>ไม่ปกติ</option></select></td><td data-label="ฟิลเตอร์ *"><select value={r.filter||''} onChange={e=>setPumpRows(prev=>prev.map((x,i)=>i===idx?{...x,filter:e.target.value}:x))}><option value="">--</option><option>ปกติ</option><option>สกปรกควรทำความสะอาด</option><option>ควรเปลี่ยน</option></select></td></>}
+        {sys.kind==='fan'&&<><td data-label="สายพาน *"><select value={r.belt||''} onChange={e=>setPumpRows(prev=>prev.map((x,i)=>i===idx?{...x,belt:e.target.value}:x))}><option value="">--</option><option>ปกติ</option><option>ไม่ปกติ</option></select></td><td data-label="เสียงลูกปืน *"><select value={r.filter||''} onChange={e=>setPumpRows(prev=>prev.map((x,i)=>i===idx?{...x,filter:e.target.value}:x))}><option value="">--</option><option>ปกติ</option><option>ไม่ปกติ</option></select></td></>}
         <td data-label="หมายเหตุ"><input value={r.note||''} onChange={e=>setPumpRows(prev=>prev.map((x,i)=>i===idx?{...x,note:e.target.value}:x))} /></td>
         <td data-label="รูป *">{rowPhotoCell(pumpRows,setPumpRows,idx,r)}</td>
         <td data-label=""><button type="button" className="btn btn-line" onClick={()=>setPumpRows(prev=>prev.length<=1?prev:prev.filter((_,i)=>i!==idx))}>ลบ</button></td>
@@ -1405,7 +1405,7 @@ export default function App(){
     <div className="card">
       <div className="field"><label>หมายเหตุรวม</label><textarea rows={3} value={note} onChange={e=>setNote(e.target.value)} placeholder="ข้อที่ต้องแก้ไข / หมายเหตุ" /></div>
       <SigPad label="ลายเซ็นผู้ตรวจ (ช่างเซ็น) *" value={sig1} onChange={setSig1} />
-      {canSeeLeadAndSig ? <><SigPad label="ลายเซ็นผู้ตรวจสอบ (หัวหน้าทีมวิศวกรรม - กวินเซ็นปิดงาน)" value={sig2} onChange={setSig2} /></> : <p className="small" style={{background:'#fefce8',padding:'10px',borderRadius:10}}>✅ เซ็นลายเซ็นของตัวเองข้างบน แล้วกดบันทึก — ระบบจะส่งไปให้กวิน (หัวหน้าทีมวิศวกรรม) ตรวจสอบและเซ็นปิดงานต่อ ไม่ต้องรอเซ็นของหัวหน้า</p>}
+      {canSeeLeadAndSig ? <><SigPad label="ลายเซ็นผู้ตรวจสอบ (หัวหน้าทีมวิศวกรรม - กวินเซ็นปิดงาน)" value={sig2} onChange={setSig2} /></> : null}
       <button className="btn btn-red" style={{width:'100%',marginTop:12}} onClick={saveForm} disabled={isSaving}>{isSaving?'กำลังบันทึก...':'บันทึกข้อมูล'}</button>
       <p className="small" style={{textAlign:'center',marginTop:8}}>{hasSheets?'บันทึกเข้า Google Sheets + รูปเข้า Google Drive':'บันทึกเข้า Google Sheets + สำรองในเครื่องนี้ด้วย'} </p>
     </div>
