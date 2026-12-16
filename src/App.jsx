@@ -588,6 +588,7 @@ export default function App(){
   const [search,setSearch] = useState('')
   const [filterSys,setFilterSys] = useState('all')
   const [filterResult,setFilterResult] = useState('all')
+  const [filterMonth,setFilterMonth] = useState('')
   const [detail,setDetail] = useState(null)
   const [msg,setMsg] = useState('')
   const [saveErr,setSaveErr] = useState('')
@@ -835,6 +836,23 @@ export default function App(){
     }catch{}
     setMsg(saveStatus==='อนุมัติแล้ว' ? 'บันทึก + ปิดงานเรียบร้อย' : 'ส่งให้กวินตรวจสอบแล้ว — สถานะ: รออนุมัติ (ช่างเซ็นแล้ว รอกวินเซ็นอนุมัติ)'); await loadRecords(); setJustSaved(true); saveLockRef.current=false; setIsSaving(false); setView(user?.role==='admin' ? 'history' : 'dashboard'); window.scrollTo({top:0})
   }
+  // แปลงค่าเดือนทุกรูปแบบ (2026-12 หรือ Tue Dec 01 2026 00:00:00 GMT+0700...) ให้เป็น YYYY-MM
+  const THAI_MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม']
+  function monthKey(v){
+    if(!v) return ''
+    const s = String(v).trim()
+    const m = s.match(/^(\d{4})-(\d{2})/)
+    if(m) return `${m[1]}-${m[2]}`
+    const d = new Date(s)
+    if(!isNaN(d)) return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`
+    return ''
+  }
+  // โชว์แค่ชื่อเดือนไทย เช่น มกราคม / กุมภาพันธ์ — ไม่โชว์ข้อความวันที่ยาวๆ ในช่อง
+  function thaiMonthName(v){
+    const k = monthKey(v)
+    if(!k) return ''
+    return THAI_MONTHS[Number(k.slice(5,7))-1] || ''
+  }
   function exportExcel(){
     const filtered = [...filteredRecords()].sort((a,b)=> (a.date||'').localeCompare(b.date||'') || (a.created_at||'').localeCompare(b.created_at||''))
     if(!filtered.length) return alert('ไม่มีข้อมูลให้ส่งออก')
@@ -857,7 +875,7 @@ export default function App(){
           const badItems = Object.entries(d.coolingRes||{}).filter(([label,val])=>val && !OK.includes(val)).map(([label,val])=>`${label}:${val}`)
           cRows.forEach(row=>rows.push({วันที่:fmtExportDate(r.date), เบอร์เครื่อง:row.machineNo||'', โครงการ:d.project, สถานที่:row.location||d.location||'', รุ่น:row.model||d.model||'', 'จำนวน C/T':d.ctCount, 'Water Flow':d.design?.flow, 'Hot':d.design?.hot, 'Cold':d.design?.cold, 'Wet Bulb':d.design?.wet, Reducer:d.reducer, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), ...Object.fromEntries(coolingLabels.map(l=>[l, d.coolingRes?.[l]||''])), 'รายการที่ไม่ปกติ':badItems.join('; '), รูป:row.photo_url||row.photoName||'', หมายเหตุ:row.note||d.note}))
         } else if(d.kind==='fire'){
-          (d.rows||[]).forEach(row=>rows.push({วันที่:fmtExportDate(r.date), ประจำเดือน:r.month, No:row.no, Description:row.description, Code:row.code, LOCATION:row.location, Room:row.room, 'เกจแรงดัน/น้ำหนัก':row.result||'', 'สายฉีด':row.hose||'', 'สิ่งกีดขวาง':row.obstacle||'', หมายเหตุ:row.note, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), รูป:row.photo_url||row.photoName||''}))
+          (d.rows||[]).forEach(row=>rows.push({วันที่:fmtExportDate(r.date), ประจำเดือน:thaiMonthName(r.month||r.date), No:row.no, Description:row.description, Code:row.code, LOCATION:row.location, Room:row.room, 'เกจแรงดัน/น้ำหนัก':row.result||'', 'สายฉีด':row.hose||'', 'สิ่งกีดขวาง':row.obstacle||'', หมายเหตุ:row.note, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), รูป:row.photo_url||row.photoName||''}))
         } else {
           (d.rows||[]).forEach(row=>rows.push({วันที่:fmtExportDate(r.date), เบอร์เครื่อง:row.machineNo, รุ่น:row.model, สถานที่:row.location, KW:row.kw, 'VOLT R':row.voltR, 'VOLT S':row.voltS, 'VOLT T':row.voltT, 'ชุดคอนโทรล':row.control, 'กระแส R':row.ampR, 'กระแส S':row.ampS, 'กระแส T':row.ampT, ความร้อน:row.heat, สั่นสะเทือน:row.vibration, 'เกจวัดแรงลม (psi)':row.airPsi||'', หมายเหตุ:row.note, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), รูป:row.photo_url||row.photoName||''}))
         }
@@ -872,6 +890,7 @@ export default function App(){
       if(filterSys!=='all' && r.system_key!==filterSys) return false
       if(filterResult==='ok' && !(r.bad_count===0)) return false
       if(filterResult==='bad' && !(r.bad_count>0)) return false
+      if(filterMonth && monthKey(r.month||r.date)!==filterMonth) return false
       if(search){
         const s = search.toLowerCase()
         const hay = JSON.stringify(r).toLowerCase()
@@ -1151,6 +1170,7 @@ export default function App(){
         <div className="row">
           <div className="field"><label>หมวด</label><select value={filterSys} onChange={e=>setFilterSys(e.target.value)}><option value="all">ทั้งหมด</option>{SYSTEMS.map(s=><option key={s.key} value={s.key}>{s.no}. {s.name}</option>)}</select></div>
           <div className="field"><label>ผล</label><select value={filterResult} onChange={e=>setFilterResult(e.target.value)}><option value="all">ทั้งหมด</option><option value="ok">ปกติทั้งหมด</option><option value="bad">มีไม่ปกติ</option></select></div>
+          <div className="field"><label>ประจำเดือน</label><input type="month" value={filterMonth} onChange={e=>setFilterMonth(e.target.value)} /></div>
         </div>
         {msg && <div className="okbox">{msg}</div>}
       </div>
@@ -1160,7 +1180,7 @@ export default function App(){
         return <div key={r.id} className={r.bad_count>0?'card record has-bad':'card record'}>
           <div style={{display:'flex',justifyContent:'space-between',gap:8}}><b>{r.system_name}</b><span className={r.bad_count>0?'chip bad':'chip ok'}>{r.bad_count>0?`ไม่ปกติ ${r.bad_count} ข้อ`:'ปกติทั้งหมด'}</span></div>
           <div style={{marginTop:6}}><span style={{background: getStatus(r)==='อนุมัติแล้ว' ? '#dcfce7' : '#fef9c3', color: getStatus(r)==='อนุมัติแล้ว' ? '#166534' : '#854d0e', padding:'4px 10px', borderRadius:999, fontSize:12, fontWeight:800}}>{getStatus(r)==='อนุมัติแล้ว' ? '✅ อนุมัติแล้ว' : '⏳ รออนุมัติ'}</span></div>
-          <div className="small">{r.date} {r.month?`• ประจำเดือน ${r.month}`:''} • ผู้ตรวจ {r.inspector}</div>
+          <div className="small">{r.date} {r.month?`• ประจำเดือน ${thaiMonthName(r.month||r.date)}`:''} • ผู้ตรวจ {r.inspector}</div>
           <div className="small">ปกติ {r.ok_count} • ไม่ปกติ {r.bad_count} • {r.photo_urls?.length?`มีรูป ${r.photo_urls.length} รูป`:'ไม่มีรูป'}</div>
           {d.note && <div className="small">หมายเหตุ: {d.note}</div>}
           <div style={{display:'flex',gap:8,marginTop:10}}>
