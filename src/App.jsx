@@ -588,7 +588,6 @@ export default function App(){
   const [search,setSearch] = useState('')
   const [filterSys,setFilterSys] = useState('all')
   const [filterResult,setFilterResult] = useState('all')
-  const [filterMonth,setFilterMonth] = useState('')
   const [detail,setDetail] = useState(null)
   const [msg,setMsg] = useState('')
   const [saveErr,setSaveErr] = useState('')
@@ -599,7 +598,6 @@ export default function App(){
   const [qrFilter,setQrFilter] = useState('all')
   const [highlightMachine,setHighlightMachine] = useState('')
   const [date,setDate] = useState(nowDateTimeLocal())
-  const [month,setMonth] = useState('')
   const [inspector,setInspector] = useState('')
   const [checker,setChecker] = useState('')
   const [project,setProject] = useState('อาคารสุพรีม')
@@ -661,7 +659,7 @@ export default function App(){
     try{
       const cloudRaw = await sheetList()
       if(cloudRaw && cloudRaw.length){
-        const cloud = cloudRaw.map(r=>({id:r.id, ...r.data, data:r.data, photo_urls:r.photo_urls||r.data?.photo_urls||[], created_at:r.created_at, system_key:r.system_key, system_name:r.system_name, inspector:r.inspector||r.data?.inspector, checker:r.checker||r.data?.checker, date:r.date||r.data?.date, month:r.month||r.data?.month, ok_count:r.ok_count??r.data?.ok_count, bad_count:r.bad_count??r.data?.bad_count}))
+        const cloud = cloudRaw.map(r=>({id:r.id, ...r.data, data:r.data, photo_urls:r.photo_urls||r.data?.photo_urls||[], created_at:r.created_at, system_key:r.system_key, system_name:r.system_name, inspector:r.inspector||r.data?.inspector, checker:r.checker||r.data?.checker, date:r.date||r.data?.date, ok_count:r.ok_count??r.data?.ok_count, bad_count:r.bad_count??r.data?.bad_count}))
         const ids = new Set(cloud.map(x=>x.id))
         const localById = new Map(local.map(x=>[x.id, x]))
         const mergedCloud = cloud // Sheets เป็นหลัก — ข้อมูลเก่าในเครื่องห้ามทับสถานะใน Sheets
@@ -675,7 +673,7 @@ export default function App(){
   async function refreshData(){ if(refreshing) return; setRefreshing(true); try{ await loadRecords() }catch{} setRefreshing(false); setMsg('อัปเดตข้อมูลล่าสุดแล้ว — ยังอยู่หน้าเดิม') }
   function startSystem(key, preselectMachine){
     if(user?.role!=='admin' && !preselectMachine){ alert('ต้องสแกน QR Code ของงานนั้นก่อน ถึงจะเข้าตรวจงานนั้นได้\n\nให้เปิดแอปกล้องโทรศัพท์ ส่อง QR ที่ติดหน้าเครื่องนั้น แตะแถบเหลืองที่เด้งขึ้นมา แล้วจะเข้าหน้าตรวจงานนั้นเลย'); return }
-    const s = SYSTEMS.find(x=>x.key===key); setSystemKey(key); setDate(nowDateTimeLocal()); setMonth(''); setInspector(user?.name||''); setChecker(''); setProject('อาคารสุพรีม'); setLocation(''); setModel(''); setCtCount(''); setDesign({flow:'',hot:'',cold:'',wet:''}); setReducer(''); setBelt({type:'',model:'',ratio:'',check:'',pulley:'',grease:'',noise:''}); setGear({model:'',ratio:'',level:'',oil:'',noise:''}); setFanInfo({model:'',blades:'',angle:''}); setCoolingRes({}); setNote(''); setPhotos([]); setSig1(''); setSig2(''); setSaveErr(''); setMsg('')
+    const s = SYSTEMS.find(x=>x.key===key); setSystemKey(key); setDate(nowDateTimeLocal()); setInspector(user?.name||''); setChecker(''); setProject('อาคารสุพรีม'); setLocation(''); setModel(''); setCtCount(''); setDesign({flow:'',hot:'',cold:'',wet:''}); setReducer(''); setBelt({type:'',model:'',ratio:'',check:'',pulley:'',grease:'',noise:''}); setGear({model:'',ratio:'',level:'',oil:'',noise:''}); setFanInfo({model:'',blades:'',angle:''}); setCoolingRes({}); setNote(''); setPhotos([]); setSig1(''); setSig2(''); setSaveErr(''); setMsg('')
     setHighlightMachine(preselectMachine || '')
     setCoolingRows([{id:uid()}]); setPumpRows([{id:uid()}]); setFireRows([{id:uid()}])
     if(s.kind==='pump'||s.kind==='fan'){
@@ -795,7 +793,6 @@ export default function App(){
       if(sys.kind==='fan' && pumpRows.some(r=>!r.belt||!r.filter)) return setSaveErr('กรุณาเลือก สายพาน / ฟิลเตอร์ ให้ครบทุกแถว')
     }
     if(sys.kind==='fire'){
-      if(!month) return setSaveErr('กรุณาเลือกประจำเดือน')
       { const mi = missingPhotoRowIndex(fireRows); if(mi!==-1) return setSaveErr(`แถวที่ ${mi+1} (${fireRows[mi]?.code||''}) ยังไม่มีรูป — 1 จุด = 1 รูป ต้องแนบรูปก่อนบันทึก`) }
       if(hasDupPhoto(fireRows)) return setSaveErr('มีรูปซ้ำกัน — 1 จุด = 1 รูป ห้ามใช้รูปเดียวกันซ้ำ')
       if(fireRows.some(r=>!r.code)) return setSaveErr('กรุณาเลือก Code ให้ครบทุกแถว')
@@ -821,9 +818,9 @@ export default function App(){
     }catch(err){ saveLockRef.current=false; setIsSaving(false); return setSaveErr(err.message) }
     if(!sig1){ saveLockRef.current=false; setIsSaving(false); return setSaveErr('กรุณาเซ็นลายเซ็นผู้ตรวจ (ช่างเซ็น) ก่อนกดบันทึก') }
     const saveStatus = sig2 ? 'อนุมัติแล้ว' : 'รออนุมัติ'
-    const payload = {kind:sys.kind, date, month, inspector, checker, project, location, model, ctCount, design, reducer, belt, gear, fanInfo, coolingRes, coolingRows: sys.kind==='cooling' ? finalCoolingRows : [], rows: sys.kind==='fire'?finalFireRows: sys.kind==='cooling'?finalCoolingRows: finalPumpRows, note, sig1, sig2, photo_urls, status:saveStatus}
+    const payload = {kind:sys.kind, date, inspector, checker, project, location, model, ctCount, design, reducer, belt, gear, fanInfo, coolingRes, coolingRows: sys.kind==='cooling' ? finalCoolingRows : [], rows: sys.kind==='fire'?finalFireRows: sys.kind==='cooling'?finalCoolingRows: finalPumpRows, note, sig1, sig2, photo_urls, status:saveStatus}
     const {ok,bad} = countResults(payload)
-    const rec = {id:uid(), system_key:sys.key, system_name:sys.name, date, month, inspector, checker, status:saveStatus, data:payload, photo_urls, ok_count:ok, bad_count:bad, created_at:new Date().toISOString()}
+    const rec = {id:uid(), system_key:sys.key, system_name:sys.name, date, inspector, checker, status:saveStatus, data:payload, photo_urls, ok_count:ok, bad_count:bad, created_at:new Date().toISOString()}
     let cloudOk = false
     if(hasSheets){
       try{
@@ -835,28 +832,6 @@ export default function App(){
       const all = JSON.parse(localStorage.getItem('supreme_records')||'[]'); all.unshift(rec); localStorage.setItem('supreme_records', JSON.stringify(all))
     }catch{}
     setMsg(saveStatus==='อนุมัติแล้ว' ? 'บันทึก + ปิดงานเรียบร้อย' : 'ส่งให้กวินตรวจสอบแล้ว — สถานะ: รออนุมัติ (ช่างเซ็นแล้ว รอกวินเซ็นอนุมัติ)'); await loadRecords(); setJustSaved(true); saveLockRef.current=false; setIsSaving(false); setView(user?.role==='admin' ? 'history' : 'dashboard'); window.scrollTo({top:0})
-  }
-  // แปลงค่าเดือนทุกรูปแบบ (2026-12 หรือ Tue Dec 01 2026 00:00:00 GMT+0700...) ให้เป็น YYYY-MM
-  const THAI_MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม']
-  function monthKey(v){
-    if(!v) return ''
-    const s = String(v).trim()
-    const m = s.match(/^(\d{4})-(\d{2})/)
-    if(m) return `${m[1]}-${m[2]}`
-    // ข้อความแบบ Tue Dec 01 2026 ... GMT+0700 — ดึงชื่อเดือนกับปีตรงๆ ไม่ใช้ new Date() เพราะเขตเวลาจะดันย้อนไปเดือนก่อน
-    const EN = {Jan:'01',Feb:'02',Mar:'03',Apr:'04',May:'05',Jun:'06',Jul:'07',Aug:'08',Sep:'09',Oct:'10',Nov:'11',Dec:'12'}
-    const em = s.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/)
-    const ym = s.match(/(19|20)\d{2}/)
-    if(em && ym) return `${ym[0]}-${EN[em[1]]}`
-    const d = new Date(s)
-    if(!isNaN(d)) return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`
-    return ''
-  }
-  // โชว์แค่ชื่อเดือนไทย เช่น มกราคม / กุมภาพันธ์ — ไม่โชว์ข้อความวันที่ยาวๆ ในช่อง
-  function thaiMonthName(v){
-    const k = monthKey(v)
-    if(!k) return ''
-    return THAI_MONTHS[Number(k.slice(5,7))-1] || ''
   }
   function exportExcel(){
     const filtered = [...filteredRecords()].sort((a,b)=> (a.date||'').localeCompare(b.date||'') || (a.created_at||'').localeCompare(b.created_at||''))
@@ -880,7 +855,7 @@ export default function App(){
           const badItems = Object.entries(d.coolingRes||{}).filter(([label,val])=>val && !OK.includes(val)).map(([label,val])=>`${label}:${val}`)
           cRows.forEach(row=>rows.push({วันที่:fmtExportDate(r.date), เบอร์เครื่อง:row.machineNo||'', โครงการ:d.project, สถานที่:row.location||d.location||'', รุ่น:row.model||d.model||'', 'จำนวน C/T':d.ctCount, 'Water Flow':d.design?.flow, 'Hot':d.design?.hot, 'Cold':d.design?.cold, 'Wet Bulb':d.design?.wet, Reducer:d.reducer, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), ...Object.fromEntries(coolingLabels.map(l=>[l, d.coolingRes?.[l]||''])), 'รายการที่ไม่ปกติ':badItems.join('; '), รูป:row.photo_url||row.photoName||'', หมายเหตุ:row.note||d.note}))
         } else if(d.kind==='fire'){
-          (d.rows||[]).forEach(row=>rows.push({วันที่:fmtExportDate(r.date), ประจำเดือน:thaiMonthName(r.month||r.date), No:row.no, Description:row.description, Code:row.code, LOCATION:row.location, Room:row.room, 'เกจแรงดัน/น้ำหนัก':row.result||'', 'สายฉีด':row.hose||'', 'สิ่งกีดขวาง':row.obstacle||'', หมายเหตุ:row.note, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), รูป:row.photo_url||row.photoName||''}))
+          (d.rows||[]).forEach(row=>rows.push({วันที่:fmtExportDate(r.date), No:row.no, Description:row.description, Code:row.code, LOCATION:row.location, Room:row.room, 'เกจแรงดัน/น้ำหนัก':row.result||'', 'สายฉีด':row.hose||'', 'สิ่งกีดขวาง':row.obstacle||'', หมายเหตุ:row.note, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), รูป:row.photo_url||row.photoName||''}))
         } else {
           (d.rows||[]).forEach(row=>rows.push({วันที่:fmtExportDate(r.date), เบอร์เครื่อง:row.machineNo, รุ่น:row.model, สถานที่:row.location, KW:row.kw, 'VOLT R':row.voltR, 'VOLT S':row.voltS, 'VOLT T':row.voltT, 'ชุดคอนโทรล':row.control, 'กระแส R':row.ampR, 'กระแส S':row.ampS, 'กระแส T':row.ampT, ความร้อน:row.heat, สั่นสะเทือน:row.vibration, 'เกจวัดแรงลม (psi)':row.airPsi||'', หมายเหตุ:row.note, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), รูป:row.photo_url||row.photoName||''}))
         }
@@ -895,7 +870,6 @@ export default function App(){
       if(filterSys!=='all' && r.system_key!==filterSys) return false
       if(filterResult==='ok' && !(r.bad_count===0)) return false
       if(filterResult==='bad' && !(r.bad_count>0)) return false
-      if(filterMonth && monthKey(r.month||r.date)!==filterMonth) return false
       if(search){
         const s = search.toLowerCase()
         const hay = JSON.stringify(r).toLowerCase()
@@ -1162,7 +1136,7 @@ export default function App(){
     const list = filteredRecords()
     return <div className="wrap">
       <header className="page-head">
-        <h1>ประวัติการตรวจ <span className="small" style={{color:'#64748b',fontWeight:400}}>v15-12-C5</span></h1>
+        <h1>ประวัติการตรวจ <span className="small" style={{color:'#64748b',fontWeight:400}}>v15-12-C6</span></h1>
         {user?.role==='admin' && <button className="btn btn-green" onClick={exportExcel}>ส่งออก Excel</button>}
       </header>
       <div className="tiles">
@@ -1175,7 +1149,6 @@ export default function App(){
         <div className="row">
           <div className="field"><label>หมวด</label><select value={filterSys} onChange={e=>setFilterSys(e.target.value)}><option value="all">ทั้งหมด</option>{SYSTEMS.map(s=><option key={s.key} value={s.key}>{s.no}. {s.name}</option>)}</select></div>
           <div className="field"><label>ผล</label><select value={filterResult} onChange={e=>setFilterResult(e.target.value)}><option value="all">ทั้งหมด</option><option value="ok">ปกติทั้งหมด</option><option value="bad">มีไม่ปกติ</option></select></div>
-          <div className="field"><label>ประจำเดือน</label><input type="month" value={filterMonth} onChange={e=>setFilterMonth(e.target.value)} /></div>
         </div>
         {msg && <div className="okbox">{msg}</div>}
       </div>
@@ -1185,7 +1158,7 @@ export default function App(){
         return <div key={r.id} className={r.bad_count>0?'card record has-bad':'card record'}>
           <div style={{display:'flex',justifyContent:'space-between',gap:8}}><b>{r.system_name}</b><span className={r.bad_count>0?'chip bad':'chip ok'}>{r.bad_count>0?`ไม่ปกติ ${r.bad_count} ข้อ`:'ปกติทั้งหมด'}</span></div>
           <div style={{marginTop:6}}><span style={{background: getStatus(r)==='อนุมัติแล้ว' ? '#dcfce7' : '#fef9c3', color: getStatus(r)==='อนุมัติแล้ว' ? '#166534' : '#854d0e', padding:'4px 10px', borderRadius:999, fontSize:12, fontWeight:800}}>{getStatus(r)==='อนุมัติแล้ว' ? '✅ อนุมัติแล้ว' : '⏳ รออนุมัติ'}</span></div>
-          <div className="small">{r.date} {r.month?`• ประจำเดือน ${thaiMonthName(r.month||r.date)}`:''} • ผู้ตรวจ {r.inspector}</div>
+          <div className="small">{r.date} • ผู้ตรวจ {r.inspector}</div>
           <div className="small">ปกติ {r.ok_count} • ไม่ปกติ {r.bad_count} • {r.photo_urls?.length?`มีรูป ${r.photo_urls.length} รูป`:'ไม่มีรูป'}</div>
           {d.note && <div className="small">หมายเหตุ: {d.note}</div>}
           <div style={{display:'flex',gap:8,marginTop:10}}>
@@ -1268,7 +1241,7 @@ export default function App(){
     <div className="card">
       <div className="row">
         <div className="field"><label>วันที่ + เวลาตรวจ *</label><input type="datetime-local" value={(date||'').slice(0,16)} onChange={e=>setDate(e.target.value)} /></div>
-        {sys.kind==='fire' && <div className="field"><label>ประจำเดือน *</label><input type="month" value={month} onChange={e=>setMonth(e.target.value)} /></div>}
+        
       </div>
       <div className="row">
         <div className="field"><label>ผู้ตรวจ / ชื่อช่าง *</label><input value={inspector} onChange={e=>setInspector(e.target.value)} placeholder="ชื่อผู้ตรวจ" /></div>
