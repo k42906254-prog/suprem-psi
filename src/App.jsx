@@ -72,7 +72,7 @@ const uid = () => Math.random().toString(36).slice(2,10)
 const OK = ['ปกติ','ไม่มี','อัดจาระบีเพิ่ม']
 
 // ---------- 1. ระบบ 1-8 ----------
-const APP_VERSION = 'v16-12-D1'
+const APP_VERSION = 'v16-12-D3'
 const SYSTEMS = [
   {key:'air', no:'1', name:'Cooling Tower', kind:'cooling', desc:'แบบฟอร์ม Liang Chi'},
   {key:'cold', no:'2', name:'COLD WATER PUMP', kind:'pump', desc:'ปั๊มน้ำเย็น'},
@@ -846,11 +846,11 @@ export default function App(){
     }catch{}
     setMsg(saveStatus==='อนุมัติแล้ว' ? 'บันทึก + ปิดงานเรียบร้อย' : 'ส่งให้กวินตรวจสอบแล้ว — สถานะ: รออนุมัติ (ช่างเซ็นแล้ว รอกวินเซ็นอนุมัติ)'); await loadRecords(); setJustSaved(true); saveLockRef.current=false; setIsSaving(false); setView(user?.role==='admin' ? 'history' : 'dashboard'); window.scrollTo({top:0})
   }
-  function exportExcel(){
+  async function exportExcel(){
     const filtered = [...filteredRecords()].sort((a,b)=> (a.date||'').localeCompare(b.date||'') || (a.created_at||'').localeCompare(b.created_at||''))
     const expFiltered = exportSys==='all' ? filtered : filtered.filter(r=>r.system_key===exportSys)
     if(!expFiltered.length) return alert('ไม่มีข้อมูลให้ส่งออก')
-    const wb = XLSX.utils.book_new()
+    const sheets = []
     const bySys = {}
     expFiltered.forEach(r=>{ (bySys[r.system_key]=bySys[r.system_key]||[]).push(r) })
     const sheetNames = {air:'Cooling Tower', cold:'COLD WATER PUMP', wastewater:'PUMP น้ำเสีย', booster:'BOOSTER PUMP', sump:'บ่อ SUMP', sanitary:'PUMP น้ำท่า', fan:'พัดลมดูดอากาศ', cdp:'CDP PCHP SCHP', fire:'FHC และ ถังดับเพลิง'}
@@ -874,10 +874,76 @@ export default function App(){
           (d.rows||[]).forEach(row=>rows.push({วันที่:fmtExportDate(r.date), เบอร์เครื่อง:row.machineNo, รุ่น:row.model, สถานที่:row.location, KW:row.kw, 'VOLT R':row.voltR, 'VOLT S':row.voltS, 'VOLT T':row.voltT, 'ชุดคอนโทรล':row.control, 'กระแส R':row.ampR, 'กระแส S':row.ampS, 'กระแส T':row.ampT, ความร้อน:row.heat, สั่นสะเทือน:row.vibration, 'เกจวัดแรงลม (psi)':row.airPsi||'', หมายเหตุ:row.note, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), รูป:row.photo_url||row.photoName||''}))
         }
       })
-      const ws = XLSX.utils.json_to_sheet(rows.length?rows:[{ข้อความ:'ไม่มีข้อมูล'}])
-      XLSX.utils.book_append_sheet(wb, ws, (sheetNames[k]||k).slice(0,31))
+      sheets.push({name:(sheetNames[k]||k).slice(0,31), rows})
     })
-    XLSX.writeFile(wb, `Supreme_Maintenance_${todayISO()}.xlsx`)
+    // ส่งออกด้วย ExcelJS: ฝังรูปลงช่อง รูป ให้เห็นรูปเลย ไม่ใช่แค่ลิงก์ — รูปไหนโหลดไม่ได้จะเหลือเป็นลิงก์เหมือนเดิม
+    try{
+      if(!window.ExcelJS){
+        setMsg('กำลังโหลดตัวฝังรูป...')
+        await new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'; s.onload=res; s.onerror=rej; document.head.appendChild(s) })
+      }
+      if(!window.ExcelJS) throw new Error('no exceljs')
+      setMsg('กำลังฝังรูปลง Excel...')
+      const wb = new window.ExcelJS.Workbook()
+      for(const sh of sheets){
+        const ws = wb.addWorksheet(sh.name)
+        const rows = sh.rows.length?sh.rows:[{ข้อความ:'ไม่มีข้อมูล'}]
+        const headers = Object.keys(rows[0])
+        ws.addRow(headers)
+        const photoCol = headers.indexOf('รูป')
+        rows.forEach(r=>ws.addRow(headers.map(h=>r[h]??'')))
+        ws.getRow(1).font = {bold:true}
+        ws.columns = headers.map(h=>({width: h==='รูป'?32 : h==='หมายเหตุ'?28 : 18}))
+        if(photoCol>=0){
+          for(let i=0;i<rows.length;i++){
+            const url = rows[i]['รูป']
+            if(typeof url!=='string' || !url) continue
+            const img = await fetchPhotoBytes(url)
+            if(!img) continue
+            const imgId = wb.addImage({buffer:img.buffer, extension:img.ext})
+            ws.getRow(i+2).height = 95
+            ws.addImage(imgId, {tl:{col:photoCol, row:i+1}, ext:{width:150, height:90}})
+            ws.getCell(i+2, photoCol+1).value = ''
+          }
+        }
+      }
+      const buf = await wb.xlsx.writeBuffer()
+      const blob = new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`Supreme_Maintenance_${todayISO()}.xlsx`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 5000)
+      setMsg('ส่งออก Excel พร้อมรูปแล้ว ✓')
+    }catch(e){
+      const wb = XLSX.utils.book_new()
+      sheets.forEach(sh=>{ const ws = XLSX.utils.json_to_sheet(sh.rows.length?sh.rows:[{ข้อความ:'ไม่มีข้อมูล'}]); XLSX.utils.book_append_sheet(wb, ws, sh.name) })
+      XLSX.writeFile(wb, `Supreme_Maintenance_${todayISO()}.xlsx`)
+      setMsg('ส่งออก Excel แล้ว (รูปบางรูปฝังไม่ได้ เลยใส่เป็นลิงก์เหมือนเดิม)')
+    }
+  }
+  // ดึงไบต์รูปจาก Drive: ลอง thumbnail ก่อน (รองรับ CORS) แล้วค่อยลิงก์เดิม — โหลดไม่ได้คืน null ให้เหลือเป็นลิงก์
+  async function fetchPhotoBytes(url){
+    try{
+      if(url.startsWith('data:image')){
+        const base64 = url.split(',')[1]||''
+        const bin = atob(base64)
+        const arr = new Uint8Array(bin.length)
+        for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i)
+        return {buffer:arr, ext: url.includes('png')?'png':'jpeg'}
+      }
+      const idMatch = url.match(/[?&]id=([^&]+)/) || url.match(/\/d\/([^\/]+)/)
+      const tries = []
+      if(idMatch) tries.push(`https://drive.google.com/thumbnail?id=${idMatch[1]}&sz=w800`)
+      tries.push(url)
+      for(const u of tries){
+        try{
+          const res = await fetch(u)
+          if(!res.ok) continue
+          const blob = await res.blob()
+          if(!(blob.type||'').startsWith('image/')) continue
+          const buf = new Uint8Array(await blob.arrayBuffer())
+          if(buf.length>1000) return {buffer:buf, ext: blob.type.includes('png')?'png':'jpeg'}
+        }catch(err){}
+      }
+    }catch(e){}
+    return null
   }
   function filteredRecords(){
     return records.filter(r=>{
@@ -924,8 +990,8 @@ export default function App(){
           <button className={authMode==='face'?'btn btn-red':'btn btn-ghost'} style={{flex:1}} onClick={()=>setAuthMode('face')}>📷 สแกนหน้า</button>
         </div>
         <form onSubmit={handleAuth}>
-          <div className="field"><label>ชื่อช่าง *</label><input value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="พิมพ์ชื่อช่างที่สมัครไว้ เช่น กวิน / Kawin" required /></div>
-          <div className="field"><label>รหัสผ่าน</label><input type="password" value={authPass} onChange={e=>setAuthPass(e.target.value)} placeholder="อย่างน้อย 6 ตัว" required /></div>
+          <div className="field"><label>ชื่อช่าง *</label><input value={authEmail} onChange={e=>setAuthEmail(e.target.value)} required /></div>
+          <div className="field"><label>รหัสผ่าน</label><input type="password" value={authPass} onChange={e=>setAuthPass(e.target.value)} required /></div>
           {authMode==='signup' && <p className="small">พิมพ์ชื่อช่างได้ทั้งไทยและอังกฤษ เช่น <b>กวิน</b> / <b>Kawin</b> — จำชื่อกับรหัสไว้ใช้เข้าเลย</p>}
           {authErr && <div className="err">{authErr}</div>}
           {authMsg && <div className="okbox">{authMsg}</div>}
