@@ -843,6 +843,11 @@ export default function App(){
     const s = String(v).trim()
     const m = s.match(/^(\d{4})-(\d{2})/)
     if(m) return `${m[1]}-${m[2]}`
+    // ข้อความแบบ Tue Dec 01 2026 ... GMT+0700 — ดึงชื่อเดือนกับปีตรงๆ ไม่ใช้ new Date() เพราะเขตเวลาจะดันย้อนไปเดือนก่อน
+    const EN = {Jan:'01',Feb:'02',Mar:'03',Apr:'04',May:'05',Jun:'06',Jul:'07',Aug:'08',Sep:'09',Oct:'10',Nov:'11',Dec:'12'}
+    const em = s.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/)
+    const ym = s.match(/(19|20)\d{2}/)
+    if(em && ym) return `${ym[0]}-${EN[em[1]]}`
     const d = new Date(s)
     if(!isNaN(d)) return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`
     return ''
@@ -930,8 +935,8 @@ export default function App(){
           <button className={authMode==='face'?'btn btn-red':'btn btn-ghost'} style={{flex:1}} onClick={()=>setAuthMode('face')}>📷 สแกนหน้า</button>
         </div>
         <form onSubmit={handleAuth}>
-          <div className="field"><label>ชื่อช่าง *</label><input value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder={authMode==='signup'?'พิมพ์ชื่อช่าง เช่น กวิน / Kawin':'พิมพ์ชื่อช่างที่สมัครไว้ เช่น กวิน / Kawin'} required /></div>
-          <div className="field"><label>รหัสผ่าน</label><input type="password" value={authPass} onChange={e=>setAuthPass(e.target.value)} placeholder="อย่างน้อย 6 ตัว" required /></div>
+          <div className="field"><label>ชื่อช่าง *</label><input value={authEmail} onChange={e=>setAuthEmail(e.target.value)} required /></div>
+          <div className="field"><label>รหัสผ่าน</label><input type="password" value={authPass} onChange={e=>setAuthPass(e.target.value)} required /></div>
           {authMode==='signup' && <p className="small">พิมพ์ชื่อช่างได้ทั้งไทยและอังกฤษ เช่น <b>กวิน</b> / <b>Kawin</b> — จำชื่อกับรหัสไว้ใช้เข้าเลย</p>}
           {authErr && <div className="err">{authErr}</div>}
           {authMsg && <div className="okbox">{authMsg}</div>}
@@ -1157,7 +1162,7 @@ export default function App(){
     const list = filteredRecords()
     return <div className="wrap">
       <header className="page-head">
-        <h1>ประวัติการตรวจ <span className="small" style={{color:'#64748b',fontWeight:400}}>v15-12-C3</span></h1>
+        <h1>ประวัติการตรวจ <span className="small" style={{color:'#64748b',fontWeight:400}}>v15-12-C5</span></h1>
         {user?.role==='admin' && <button className="btn btn-green" onClick={exportExcel}>ส่งออก Excel</button>}
       </header>
       <div className="tiles">
