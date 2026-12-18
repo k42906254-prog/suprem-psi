@@ -72,7 +72,7 @@ const uid = () => Math.random().toString(36).slice(2,10)
 const OK = ['ปกติ','ไม่มี','อัดจาระบีเพิ่ม']
 
 // ---------- 1. ระบบ 1-8 ----------
-const APP_VERSION = 'v16-12-D5-5'
+const APP_VERSION = 'v16-12-D5-6'
 const SYSTEMS = [
   {key:'air', no:'1', name:'Cooling Tower', kind:'cooling', desc:'แบบฟอร์ม Liang Chi'},
   {key:'cold', no:'2', name:'COLD WATER PUMP', kind:'pump', desc:'ปั๊มน้ำเย็น'},
@@ -394,7 +394,8 @@ function SigPad({value, onChange, label}){
   return <div className="field"><label>{label}</label><canvas ref={ref} width={720} height={260} style={{width:'100%',height:110,border:'1px solid #e2e8f0',borderRadius:10,background:'#fff',touchAction:'none'}} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerLeave={end} /><button type="button" className="btn btn-ghost" style={{marginTop:6}} onClick={()=>{ const c=ref.current; c.getContext('2d').clearRect(0,0,720,260); onChange('') }}>ล้างลายเซ็น</button></div>
 }
 
-function SettingsModal({version, user, hasSheets, onClose}){
+function SettingsModal({version, user, hasSheets, onClose, accounts, onAddUser, onDeleteUser}){
+  const [newName,setNewName] = useState(''); const [newPass,setNewPass] = useState('123456'); const [newRole,setNewRole] = useState('tech')
   return <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.5)',zIndex:50,overflow:'auto',padding:12}} onClick={onClose}><div className="card" style={{maxWidth:420,margin:'60px auto'}} onClick={e=>e.stopPropagation()}>
     <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><h3>⚙️ ตั้งค่า</h3><button className="btn btn-ghost" onClick={onClose}>ปิด</button></div>
     <div style={{marginTop:12,lineHeight:2.1}}>
@@ -402,6 +403,14 @@ function SettingsModal({version, user, hasSheets, onClose}){
       <div><b>ผู้ใช้:</b> {user?.name||user?.email||'-'}</div>
       <div><b>การเชื่อมต่อ:</b> {hasSheets?'เชื่อม Cloud แล้ว':'โหมดทดลอง'}</div>
     </div>
+    {user?.role==='admin' && <div style={{marginTop:14,borderTop:'1px dashed #cbd5e1',paddingTop:12}}>
+      <h4 style={{margin:'0 0 8px'}}>👥 ผู้ใช้งาน (แอดมินเท่านั้น)</h4>
+      {(accounts||[]).map(u=><div key={u.name} style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,padding:'7px 0',borderBottom:'1px solid #eef2f7'}}><span><b>{u.name}</b> <span className="small">{u.role==='admin'?'แอดมิน':'ช่าง'}</span></span><button type="button" className="btn btn-ghost" style={{color:'#c8102e',fontSize:12}} disabled={u.name===user?.name} onClick={()=>onDeleteUser(u.name)}>ลบผู้ใช้</button></div>)}
+      <div className="field" style={{marginTop:12}}><label>ชื่อผู้ใช้ใหม่</label><input value={newName} onChange={e=>setNewName(e.target.value)} placeholder="เช่น สมชาย" /></div>
+      <div className="field"><label>รหัสผ่าน</label><input value={newPass} onChange={e=>setNewPass(e.target.value)} /></div>
+      <div className="field"><label>สิทธิ์</label><select value={newRole} onChange={e=>setNewRole(e.target.value)}><option value="tech">ช่าง</option><option value="admin">แอดมิน</option></select></div>
+      <button type="button" className="btn btn-red" style={{width:'100%',padding:12}} onClick={async()=>{ if(await onAddUser(newName,newPass,newRole)){ setNewName(''); setNewPass('123456'); setNewRole('tech') } }}>➕ เพิ่มผู้ใช้งาน</button>
+    </div>}
   </div></div>
 }
 function BottomNav({view, setView, admin, onLogout, onRefresh}){
@@ -611,6 +620,12 @@ export default function App(){
   const [qrFilter,setQrFilter] = useState('all')
   const [qrPrintSel,setQrPrintSel] = useState({})
   const [qrPerPage,setQrPerPage] = useState(12)
+  const [managedUsers,setManagedUsers] = useState(()=>{ try{ const m=JSON.parse(localStorage.getItem('supreme_managed_users')||'null'); if(m) return {custom:m.custom||[],deleted:m.deleted||[]}; const old=JSON.parse(localStorage.getItem('supreme_users')||'[]'); return {custom:old.map(u=>({name:u.name,pass:u.pass,role:(u.name==='กวิน'||u.name==='พงพันธ์')?'admin':'tech'})),deleted:[]} }catch{ return {custom:[],deleted:[]} } })
+  useEffect(()=>{ (async()=>{ const j=await sheetApi('listUsers'); if(j?.ok && j.managed){ setManagedUsers({custom:j.managed.custom||[],deleted:j.managed.deleted||[]}); try{ localStorage.setItem('supreme_managed_users',JSON.stringify(j.managed)) }catch{} } })() },[])
+  const effectiveAccounts = () => { const del=new Set(managedUsers.deleted||[]); const map=new Map(); TECH_ACCOUNTS.forEach(u=>{ if(!del.has(u.name)) map.set(u.name,u) }); (managedUsers.custom||[]).forEach(u=>{ if(u.name && !del.has(u.name)) map.set(u.name,u) }); return [...map.values()] }
+  async function saveManagedUsers(next){ setManagedUsers(next); try{ localStorage.setItem('supreme_managed_users',JSON.stringify(next)) }catch{}; const j=await sheetApi('saveUsers',{managed:next}); if(!j?.ok) alert('บันทึกในเครื่องนี้แล้ว แต่ยังซิงก์ไป Google Sheets ไม่ได้ — ต้องอัปเดต Apps Script เป็นไฟล์ใหม่ก่อน ช่างเครื่องอื่นถึงจะเห็นผู้ใช้ที่เพิ่ม/ลบ'); return j?.ok }
+  async function adminAddUser(name,pass,role){ name=(name||'').trim(); if(!name||!pass){ alert('ใส่ชื่อผู้ใช้และรหัสผ่านก่อน'); return false } if(effectiveAccounts().some(u=>u.name===name)){ alert('มีชื่อผู้ใช้นี้อยู่แล้ว'); return false } const next={custom:[...(managedUsers.custom||[]).filter(u=>u.name!==name),{name,pass,role:role==='admin'?'admin':'tech'}],deleted:(managedUsers.deleted||[]).filter(n=>n!==name)}; await saveManagedUsers(next); alert('เพิ่มผู้ใช้ '+name+' แล้ว'); return true }
+  async function adminDeleteUser(name){ if(name===user?.name){ alert('ลบผู้ใช้ที่กำลังล็อกอินอยู่ไม่ได้'); return } if(!confirm('ลบผู้ใช้ '+name+' ? ชื่อนี้จะล็อกอินไม่ได้อีก')) return; const next={custom:(managedUsers.custom||[]).filter(u=>u.name!==name),deleted:[...new Set([...(managedUsers.deleted||[]),name])]}; await saveManagedUsers(next); alert('ลบผู้ใช้ '+name+' แล้ว') }
   const [highlightMachine,setHighlightMachine] = useState('')
   const [date,setDate] = useState(nowDateTimeLocal())
   const [inspector,setInspector] = useState('')
@@ -743,31 +758,12 @@ export default function App(){
     if(authMode==='face' && !facePhoto){ setAuthErr('ต้องสแกนหน้าก่อนเข้าสู่ระบบ — กด เปิดกล้องสแกนหน้า แล้วถ่ายรูป'); return }
     const loginEmail = toTechEmail(authEmail)
     const techName = (authEmail||'').trim()
-    const builtIn = TECH_ACCOUNTS.find(x=>x.name===techName)
+    const builtIn = effectiveAccounts().find(x=>x.name===techName)
     if(builtIn){
       if(authPass!==builtIn.pass){ setAuthErr('รหัสผ่านไม่ถูก — รหัสของช่างทุกคนคือ 123456'); return }
       setUser({email:loginEmail, name:techName, role:builtIn.role}); setInspector(techName); if(authMode==='face'){ try{ sessionStorage.setItem('supreme_face_login', facePhoto) }catch{}; stopFaceScan() } setView('dashboard'); setTimeout(()=>openPendingAfterLogin(), 100); return
     }
-    const isKawinOldLogin = techName==='0929552692' || loginEmail.includes('kawin') || loginEmail.includes('0929552692')
-    // เข้าสู่ระบบแบบชื่อช่าง เก็บในเครื่อง + ข้อมูลงานเก็บใน Google Sheets
-    if(authMode==='signup'){
-      try{
-        const users = JSON.parse(localStorage.getItem('supreme_users')||'[]')
-        if(users.some(u=>u.name===techName)){ setAuthMsg('ชื่อช่างนี้สมัครไว้แล้ว ไม่ต้องสมัครซ้ำ — กด เข้าสู่ระบบ แล้วพิมพ์ชื่อช่างเดิม + รหัสเดิมได้เลย'); setAuthMode('login'); return }
-        users.push({name:techName, email:loginEmail, pass:authPass})
-        localStorage.setItem('supreme_users', JSON.stringify(users))
-        setAuthMsg('สมัครสำเร็จแล้ว — ตอนเข้าให้พิมพ์ชื่อช่างเดิม + รหัสเดิม'); setAuthMode('login')
-      }catch(e){ setAuthErr('สมัครไม่สำเร็จ ลองอีกครั้ง') }
-      return
-    }
-    try{
-      const users = JSON.parse(localStorage.getItem('supreme_users')||'[]')
-      const found = users.find(u=>u.name===techName)
-      if(!found){ setAuthErr('ยังไม่เคยสมัครชื่อนี้ — กด สร้างบัญชีใหม่ ก่อน'); return }
-      if(found.pass!==authPass){ setAuthErr('รหัสผ่านไม่ถูก — ใส่ชื่อช่างเดิม + รหัสเดิมที่สมัครไว้'); return }
-      const _nm = found.name; const _isAdmin = _nm==='กวิน' || _nm==='พงพันธ์' || isKawinOldLogin
-      setUser({email:found.email, name:_nm, role:_isAdmin?'admin':'tech'}); setInspector(_nm); if(authMode==='face'){ try{ sessionStorage.setItem('supreme_face_login', facePhoto) }catch{}; stopFaceScan() } setView('dashboard'); setTimeout(()=>openPendingAfterLogin(), 100)
-    }catch(e){ setAuthErr('เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง') }
+    setAuthErr('ไม่พบชื่อผู้ใช้นี้ — ติดต่อแอดมินให้เพิ่มผู้ใช้งานให้ก่อน')
   }
   async function uploadPhotos(){
     if(!photos.length) return []
@@ -1001,13 +997,11 @@ export default function App(){
       <div>
         <div className="segment">
           <button className={authMode==='login'?'btn btn-red':'btn btn-ghost'} style={{flex:1}} onClick={()=>{stopFaceScan(); setAuthMode('login')}}>เข้าสู่ระบบ</button>
-          <button className={authMode==='signup'?'btn btn-red':'btn btn-ghost'} style={{flex:1}} onClick={()=>{stopFaceScan(); setAuthMode('signup')}}>สร้างบัญชีใหม่</button>
           <button className={authMode==='face'?'btn btn-red':'btn btn-ghost'} style={{flex:1}} onClick={()=>setAuthMode('face')}>📷 สแกนหน้า</button>
         </div>
         <form onSubmit={handleAuth}>
           <div className="field"><label>ชื่อช่าง *</label><input value={authEmail} onChange={e=>setAuthEmail(e.target.value)} required /></div>
           <div className="field"><label>รหัสผ่าน</label><input type="password" value={authPass} onChange={e=>setAuthPass(e.target.value)} required /></div>
-          {authMode==='signup' && <p className="small">พิมพ์ชื่อช่างได้ทั้งไทยและอังกฤษ เช่น <b>กวิน</b> / <b>Kawin</b> — จำชื่อกับรหัสไว้ใช้เข้าเลย</p>}
           {authErr && <div className="err">{authErr}</div>}
           {authMsg && <div className="okbox">{authMsg}</div>}
           {authMode==='face' && <div className="card" style={{marginTop:10}}>
@@ -1019,7 +1013,7 @@ export default function App(){
             {!faceScanning && <button type="button" className="btn btn-ghost" style={{width:'100%',marginTop:6}} onClick={startFaceScan}>{facePhoto?'สแกนหน้าใหม่':'เปิดกล้องสแกนหน้า'}</button>}
             {faceScanning && <button type="button" className="btn btn-red" style={{width:'100%',marginTop:6}} onClick={captureFace}>ถ่ายรูปสแกนหน้า</button>}
           </div>}
-          <button className="btn btn-red" style={{width:'100%',marginTop:10}}>{authMode==='signup'?'สร้างบัญชีช่าง':'เข้าสู่ระบบ'}</button>
+          <button className="btn btn-red" style={{width:'100%',marginTop:10}}>{'เข้าสู่ระบบ'}</button>
         </form>
         <p className="small" style={{marginTop:10}}>เปิดใน Chrome / Safari บนมือถือ แล้วอนุญาตกล้องเมื่อเบราว์เซอร์ถาม กล้องจะใช้งานได้เพราะเว็บนี้เป็น https</p>
       </div>
@@ -1102,7 +1096,7 @@ export default function App(){
       const myPending = records.filter(r=>getStatus(r)==='รออนุมัติ' && (r.inspector===user?.name || r.inspector===user?.email))
       return <div className="wrap">
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><div><b>อาคารสุพรีม</b><div className="small">{user?.name||user?.email} • ช่าง</div></div><div style={{display:'flex',gap:8}}><button className="btn btn-ghost" onClick={()=>setShowSettings(true)}>⚙️ ตั้งค่า</button><button className="btn btn-ghost" onClick={async()=>{ setUser(null); setView('login') }}>ออกจากระบบ</button></div></div>
-        {showSettings && <SettingsModal version={APP_VERSION} user={user} hasSheets={hasSheets} onClose={()=>setShowSettings(false)} />}
+        {showSettings && <SettingsModal version={APP_VERSION} user={user} hasSheets={hasSheets} onClose={()=>setShowSettings(false)} accounts={effectiveAccounts()} onAddUser={adminAddUser} onDeleteUser={adminDeleteUser} />}
         <div className="card" style={{background:'#fef9c3'}}>
           <b>📷 ตรวจงาน: สแกน QR ที่ติดหน้าเครื่องด้วยแอปกล้องโทรศัพท์</b>
           <div className="small" style={{marginTop:6,lineHeight:1.8}}>1. เปิดแอป <b>กล้อง</b> ของโทรศัพท์ (ไม่ใช่กล้องในเว็บ)<br/>2. ส่อง QR ที่ติดหน้าเครื่องนั้น ระยะประมาณ 1 คืบ<br/>3. แตะแถบสีเหลืองที่เด้งขึ้นมา<br/>4. ล็อกอินชื่อช่าง แล้วจะเข้าหน้าตรวจงานนั้นเลย</div>
@@ -1115,7 +1109,7 @@ export default function App(){
     }
     return <div className="wrap">
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><div><b>อาคารสุพรีม</b><div className="small">{user?.name||user?.email} • {hasSheets?'เชื่อม Cloud แล้ว':'โหมดทดลอง'}</div></div><div style={{display:'flex',gap:8}}><button className="btn btn-ghost" onClick={()=>setShowSettings(true)}>⚙️ ตั้งค่า</button><button className="btn btn-ghost" onClick={async()=>{ setUser(null); setView('login') }}>ออกจากระบบ</button></div></div>
-        {showSettings && <SettingsModal version={APP_VERSION} user={user} hasSheets={hasSheets} onClose={()=>setShowSettings(false)} />}
+        {showSettings && <SettingsModal version={APP_VERSION} user={user} hasSheets={hasSheets} onClose={()=>setShowSettings(false)} accounts={effectiveAccounts()} onAddUser={adminAddUser} onDeleteUser={adminDeleteUser} />}
       <div className="home-grid"><div>
       <section className="summary">
         <h1>ภาพรวมการตรวจเช็ค</h1>

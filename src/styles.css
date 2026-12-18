@@ -96,18 +96,3 @@
   .stats{grid-template-columns:repeat(3,1fr);gap:8px}
   .stat b{font-size:24px}
 }
-
-/* ===== v16-12-D6: รายการเครื่องบนมือถือเป็นบัตรรายเครื่อง ===== */
-@media (max-width:640px){
-  table.machine-form{border-collapse:separate;border-spacing:0}
-  table.machine-form thead{display:none}
-  table.machine-form tbody{display:block}
-  table.machine-form tr{display:block;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:6px 14px;margin:0 0 14px;box-shadow:0 2px 8px rgba(15,23,42,.06)}
-  table.machine-form td{display:flex;align-items:center;gap:10px;padding:10px 0;border:0;border-bottom:1px dashed #e2e8f0}
-  table.machine-form td:last-child{border-bottom:0}
-  table.machine-form td::before{content:attr(data-label);flex:0 0 108px;font-size:13px;font-weight:700;color:#475569;line-height:1.4}
-  table.machine-form td[data-label=""]::before{display:none}
-  table.machine-form td>*{flex:1;min-width:0}
-  table.machine-form td input,table.machine-form td select{min-height:44px;font-size:16px;width:100%}
-  table.machine-form td .btn{min-height:44px}
-}
