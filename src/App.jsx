@@ -72,7 +72,7 @@ const uid = () => Math.random().toString(36).slice(2,10)
 const OK = ['ปกติ','ไม่มี','อัดจาระบีเพิ่ม']
 
 // ---------- 1. ระบบ 1-8 ----------
-const APP_VERSION = 'v16-12-D5-4'
+const APP_VERSION = 'v16-12-D5-5'
 const SYSTEMS = [
   {key:'air', no:'1', name:'Cooling Tower', kind:'cooling', desc:'แบบฟอร์ม Liang Chi'},
   {key:'cold', no:'2', name:'COLD WATER PUMP', kind:'pump', desc:'ปั๊มน้ำเย็น'},
@@ -609,6 +609,8 @@ export default function App(){
   const [qrBase,setQrBase] = useState('')
   const [qrSearch,setQrSearch] = useState('')
   const [qrFilter,setQrFilter] = useState('all')
+  const [qrPrintSel,setQrPrintSel] = useState({})
+  const [qrPerPage,setQrPerPage] = useState(12)
   const [highlightMachine,setHighlightMachine] = useState('')
   const [date,setDate] = useState(nowDateTimeLocal())
   const [inspector,setInspector] = useState('')
@@ -1039,6 +1041,31 @@ export default function App(){
         <div className="field"><label>ค้นหาเบอร์เครื่อง / สถานที่</label><input value={qrSearch} onChange={e=>setQrSearch(e.target.value)} placeholder="เช่น CWP-01, SDP-3, G01, EF 101" /></div>
         <div className="field"><label>หัวข้อ</label><select value={qrFilter} onChange={e=>setQrFilter(e.target.value)}><option value="all">ทั้งหมด 1-8</option>{SYSTEMS.map(s=><option key={s.key} value={s.key}>{s.no}. {s.name}</option>)}</select></div>
         <div className="okbox">วิธีใช้: เอา QR ไปติดหน้าเครื่องนั้นๆ ช่างสแกน → ล็อกอิน → ฟอร์มเปิดมาพร้อมเบอร์เครื่องนั้นทันที</div>
+        <div style={{borderTop:'1px dashed #cbd5e1',marginTop:12,paddingTop:12}}>
+          <b>🖨️ ปริ้น QR ลงแผ่น A4</b>
+          <div className="small" style={{margin:'4px 0 8px'}}>ติ๊กเลือกเบอร์เครื่องที่ต้องการ ใส่จำนวนใบของแต่ละเบอร์ แล้วกดปริ้น จะจัดเรียงให้พอดีแผ่น A4 อัตโนมัติ</div>
+          <div style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'end'}}>
+            <div className="field" style={{margin:0}}><label>จำนวนต่อแผ่น A4</label><select value={qrPerPage} onChange={e=>setQrPerPage(Number(e.target.value))}><option value={6}>6 ใบ / แผ่น (ใหญ่)</option><option value={12}>12 ใบ / แผ่น</option><option value={20}>20 ใบ / แผ่น</option><option value={30}>30 ใบ / แผ่น (เล็ก)</option></select></div>
+            <button type="button" className="btn btn-ghost" onClick={()=>{ const n={...qrPrintSel}; filteredQr.forEach(it=>{ n[it.systemKey+'|'+it.machineNo]=n[it.systemKey+'|'+it.machineNo]||1 }); setQrPrintSel(n) }}>เลือกที่แสดงทั้งหมด</button>
+            <button type="button" className="btn btn-ghost" onClick={()=>setQrPrintSel({})}>ล้างที่เลือก</button>
+            <button type="button" className="btn btn-red" style={{padding:'12px 18px'}} onClick={()=>{
+              const labels=[]
+              ALL_QR_ITEMS.forEach(it=>{ const q=Math.max(0,parseInt(qrPrintSel[it.systemKey+'|'+it.machineNo]||0,10)||0); for(let i=0;i<q;i++) labels.push(it) })
+              if(!labels.length){ alert('ยังไม่ได้เลือกเบอร์เครื่อง — ติ๊กเลือกเบอร์ที่ต้องการปริ้นก่อน'); return }
+              const cols = qrPerPage===6?2:qrPerPage===12?3:qrPerPage===20?4:5
+              const rows = Math.ceil(qrPerPage/cols)
+              const pages=[]
+              for(let i=0;i<labels.length;i+=qrPerPage) pages.push(labels.slice(i,i+qrPerPage))
+              const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')
+              const html='<!doctype html><html><head><meta charset="utf-8"><title>QR อาคารสุพรีม</title><style>@page{size:A4 portrait;margin:10mm}*{box-sizing:border-box}body{margin:0;font-family:sans-serif}.page{display:grid;grid-template-columns:repeat('+cols+',1fr);grid-template-rows:repeat('+rows+',1fr);gap:4mm;height:277mm;page-break-after:always}.page:last-child{page-break-after:auto}.label{border:1px dashed #999;border-radius:3mm;padding:3mm;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}.sys{font-size:10pt;color:#444}.no{font-size:18pt;font-weight:800;margin:1mm 0}.label img{width:72%;max-width:100%;aspect-ratio:1}.loc{font-size:9pt;color:#555;margin-top:1mm}</style></head><body>'
+                +pages.map(pg=>'<div class="page">'+pg.map(it=>'<div class="label"><div class="sys">'+esc(it.systemNo)+'. '+esc(it.systemName)+'</div><div class="no">'+esc(it.machineNo)+'</div><img src="'+qrImageUrl(buildMachineLink(qrBase,it.systemKey,it.machineNo))+'"><div class="loc">'+esc(it.model?('รุ่น '+it.model+' • '):'')+esc(it.location)+'</div></div>').join('')+'</div>').join('')
+                +'<scr'+'ipt>window.onload=function(){setTimeout(function(){window.print()},600)}<\/scr'+'ipt></body></html>'
+              const w=window.open('','_blank')
+              if(!w){ alert('เบราว์เซอร์บล็อกหน้าต่างปริ้น — กดอนุญาต popup ก่อน'); return }
+              w.document.write(html); w.document.close()
+            }}>🖨️ ปริ้นที่เลือก ({Object.values(qrPrintSel).reduce((a,v)=>a+(parseInt(v,10)||0),0)} ใบ / {Math.max(0,Math.ceil(Object.values(qrPrintSel).reduce((a,v)=>a+(parseInt(v,10)||0),0)/qrPerPage))} แผ่น A4)</button>
+          </div>
+        </div>
       </div>
       <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(170px,1fr))', gap:12}}>
         {filteredQr.map(it=>{
@@ -1050,6 +1077,13 @@ export default function App(){
             <img src={qrImg} alt={`QR ${it.machineNo}`} style={{width:'100%', maxWidth:180, background:'#fff', borderRadius:8, border:'1px solid #e2e8f0'}} />
             <div className="small" style={{marginTop:6}}>{it.model ? `รุ่น ${it.model} • ` : ''}{it.location}</div>
             <div className="small" style={{wordBreak:'break-all', color:'#64748b'}}>{link}</div>
+            <label style={{display:'flex',alignItems:'center',justifyContent:'center',gap:8,marginTop:8,background:qrPrintSel[it.systemKey+'|'+it.machineNo]?'#fef9c3':'#f8fafc',border:'1px solid #e2e8f0',borderRadius:10,padding:'8px'}}>
+              <input type="checkbox" style={{width:20,height:20}} checked={!!qrPrintSel[it.systemKey+'|'+it.machineNo]} onChange={e=>setQrPrintSel(prev=>{ const n={...prev}; if(e.target.checked) n[it.systemKey+'|'+it.machineNo]=n[it.systemKey+'|'+it.machineNo]||1; else delete n[it.systemKey+'|'+it.machineNo]; return n })} />
+              <span style={{fontWeight:700,fontSize:13}}>ปริ้นเบอร์นี้</span>
+              <span className="small">จำนวน</span>
+              <input type="number" min="1" max="99" inputMode="numeric" style={{width:56,textAlign:'center',padding:'6px'}} value={qrPrintSel[it.systemKey+'|'+it.machineNo]||1} disabled={!qrPrintSel[it.systemKey+'|'+it.machineNo]} onChange={e=>setQrPrintSel(prev=>({...prev,[it.systemKey+'|'+it.machineNo]:Math.max(1,Math.min(99,parseInt(e.target.value,10)||1))}))} />
+              <span className="small">ใบ</span>
+            </label>
             <div style={{display:'flex', gap:6, marginTop:8}}>
               <button type="button" className="btn btn-ghost" style={{flex:1, fontSize:12}} onClick={()=>{ navigator.clipboard?.writeText(link); alert('คัดลอกลิงก์แล้ว: '+it.machineNo) }}>คัดลอกลิงก์</button>
               <a href={qrImg} download={`QR-${it.machineNo}.png`} className="btn btn-line" style={{flex:1, fontSize:12, textAlign:'center', textDecoration:'none'}}>โหลด QR</a>
