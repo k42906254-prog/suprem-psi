@@ -72,7 +72,7 @@ const uid = () => Math.random().toString(36).slice(2,10)
 const OK = ['ปกติ','ไม่มี','อัดจาระบีเพิ่ม']
 
 // ---------- 1. ระบบ 1-8 ----------
-const APP_VERSION = 'v16-12-D5-7'
+const APP_VERSION = 'v16-12-D5-8'
 const SYSTEMS = [
   {key:'air', no:'1', name:'Cooling Tower', kind:'cooling', desc:'แบบฟอร์ม Liang Chi'},
   {key:'cold', no:'2', name:'COLD WATER PUMP', kind:'pump', desc:'ปั๊มน้ำเย็น'},
@@ -425,14 +425,16 @@ function Progress({records}){
   const [month,setMonth] = useState(now)
   const status = (n,total) => n>=total ? 'full' : month<now ? (n ? 'part' : 'none') : (n ? 'doing' : 'wait')
   const done = new Set()
-  records.filter(r=>String(r.date||'').startsWith(month)).forEach(r=>{
+  const monthOf = (r) => { for(const v of [r.data?.date, r.date, r.month, r.created_at]){ if(!v) continue; const s=String(v).trim(); let m=s.match(/^(\d{4})-(\d{2})/); if(m){ let y=+m[1]; if(y>2400) y-=543; return y+'-'+m[2] } m=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/); if(m){ let y=+m[3]; if(y>2400) y-=543; return y+'-'+String(m[2]).padStart(2,'0') } const dd=new Date(s); if(!isNaN(dd)) return dd.getFullYear()+'-'+String(dd.getMonth()+1).padStart(2,'0') } return '' }
+  const sysKeyOf = (r) => SYSTEMS.some(s=>s.key===r.system_key) ? r.system_key : (SYSTEMS.find(s=>s.name===r.system_name)?.key || r.system_key)
+  records.filter(r=>monthOf(r)===month).forEach(r=>{
     const d = r.data||{}
-    const rows = d.coolingRows?.length ? d.coolingRows : (d.rows||[])
-    rows.forEach(x=>{ const m = x.machineNo||x.code; if(m) done.add(r.system_key+'|'+m) })
+    const rows = d.coolingRows?.length ? d.coolingRows : (d.rows?.length ? d.rows : (r.rows||r.coolingRows||[]))
+    rows.forEach(x=>{ const m = String(x.machineNo||x.code||'').trim().toUpperCase(); if(m) done.add(sysKeyOf(r)+'|'+m) })
   })
   const bars = SYSTEMS.map(s=>{
     const items = ALL_QR_ITEMS.filter(i=>i.systemKey===s.key)
-    const n = items.filter(i=>done.has(s.key+'|'+i.machineNo)).length
+    const n = items.filter(i=>done.has(s.key+'|'+String(i.machineNo).trim().toUpperCase())).length
     return {key:s.key, name:s.name, n, total:items.length}
   })
   const n = bars.reduce((a,b)=>a+b.n,0), total = ALL_QR_ITEMS.length
@@ -865,11 +867,11 @@ export default function App(){
           // รุ่นกับชั้น เก็บไว้ในแถวของแต่ละเครื่อง (row.model / row.location) ไม่ได้อยู่ที่หัวงาน ต้องดึงจากแถวก่อน
           const cRows = d.coolingRows?.length ? d.coolingRows : (d.rows?.length ? d.rows : [{}])
           const badItems = Object.entries(d.coolingRes||{}).filter(([label,val])=>val && !OK.includes(val)).map(([label,val])=>`${label}:${val}`)
-          cRows.forEach(row=>rows.push({วันที่:fmtExportDate(r.date), เบอร์เครื่อง:row.machineNo||'', โครงการ:d.project, สถานที่:row.location||d.location||'', รุ่น:row.model||d.model||'', 'จำนวน C/T':d.ctCount, 'Water Flow':d.design?.flow, 'Hot':d.design?.hot, 'Cold':d.design?.cold, 'Wet Bulb':d.design?.wet, Reducer:d.reducer, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), ...Object.fromEntries(coolingLabels.map(l=>[l, d.coolingRes?.[l]||''])), 'รายการที่ไม่ปกติ':badItems.join('; '), รูป:row.photo_url||row.photoName||'', หมายเหตุ:row.note||d.note}))
+          cRows.forEach((row,ri)=>rows.push({วันที่:fmtExportDate(r.date), เบอร์เครื่อง:row.machineNo||'', โครงการ:d.project, สถานที่:row.location||d.location||'', รุ่น:row.model||d.model||'', 'จำนวน C/T':d.ctCount, 'Water Flow':d.design?.flow, 'Hot':d.design?.hot, 'Cold':d.design?.cold, 'Wet Bulb':d.design?.wet, Reducer:d.reducer, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), ...Object.fromEntries(coolingLabels.map(l=>[l, d.coolingRes?.[l]||''])), 'รายการที่ไม่ปกติ':badItems.join('; '), รูป:row.photo_url||d.photo_urls?.[ri]||r.photo_urls?.[ri]||row.photoName||'', หมายเหตุ:row.note||d.note}))
         } else if(d.kind==='fire'){
-          (d.rows||[]).forEach(row=>rows.push({วันที่:fmtExportDate(r.date), No:row.no, Description:row.description, Code:row.code, LOCATION:row.location, Room:row.room, 'เกจแรงดัน/น้ำหนัก':row.result||'', 'สายฉีด':row.hose||'', 'สิ่งกีดขวาง':row.obstacle||'', หมายเหตุ:row.note, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), รูป:row.photo_url||row.photoName||''}))
+          (d.rows||[]).forEach((row,ri)=>rows.push({วันที่:fmtExportDate(r.date), No:row.no, Description:row.description, Code:row.code, LOCATION:row.location, Room:row.room, 'เกจแรงดัน/น้ำหนัก':row.result||'', 'สายฉีด':row.hose||'', 'สิ่งกีดขวาง':row.obstacle||'', หมายเหตุ:row.note, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), รูป:row.photo_url||d.photo_urls?.[ri]||r.photo_urls?.[ri]||row.photoName||''}))
         } else {
-          (d.rows||[]).forEach(row=>rows.push({วันที่:fmtExportDate(r.date), เบอร์เครื่อง:row.machineNo, รุ่น:row.model, สถานที่:row.location, KW:row.kw, 'VOLT R':row.voltR, 'VOLT S':row.voltS, 'VOLT T':row.voltT, 'ชุดคอนโทรล':row.control, 'กระแส R':row.ampR, 'กระแส S':row.ampS, 'กระแส T':row.ampT, ความร้อน:row.heat, สั่นสะเทือน:row.vibration, 'เกจวัดแรงลม (psi)':row.airPsi||'', หมายเหตุ:row.note, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), รูป:row.photo_url||row.photoName||''}))
+          (d.rows||[]).forEach((row,ri)=>rows.push({วันที่:fmtExportDate(r.date), เบอร์เครื่อง:row.machineNo, รุ่น:row.model, สถานที่:row.location, KW:row.kw, 'VOLT R':row.voltR, 'VOLT S':row.voltS, 'VOLT T':row.voltT, 'ชุดคอนโทรล':row.control, 'กระแส R':row.ampR, 'กระแส S':row.ampS, 'กระแส T':row.ampT, ความร้อน:row.heat, สั่นสะเทือน:row.vibration, 'เกจวัดแรงลม (psi)':row.airPsi||'', หมายเหตุ:row.note, ผู้ตรวจ:r.inspector, ผู้ตรวจสอบ:r.checker, สถานะ:getStatus(r), รูป:row.photo_url||d.photo_urls?.[ri]||r.photo_urls?.[ri]||row.photoName||''}))
         }
       })
       sheets.push({name:(sheetNames[k]||k).slice(0,31), rows})
@@ -878,7 +880,7 @@ export default function App(){
     try{
       if(!window.ExcelJS){
         setMsg('กำลังโหลดตัวฝังรูป...')
-        await new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'; s.onload=res; s.onerror=rej; document.head.appendChild(s) })
+        for(const src of ['https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js','https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js','https://unpkg.com/exceljs@4.4.0/dist/exceljs.min.js']){ if(window.ExcelJS) break; await new Promise(res=>{ const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=res; document.head.appendChild(s) }) }
       }
       if(!window.ExcelJS) throw new Error('no exceljs')
       setMsg('กำลังฝังรูปลง Excel...')
@@ -941,7 +943,7 @@ export default function App(){
       }
       // 2) สำรอง: ดึงตรงจาก Drive
       const tries = []
-      if(idMatch) tries.push(`https://drive.google.com/thumbnail?id=${idMatch[1]}&sz=w800`)
+      if(idMatch){ tries.push(`https://lh3.googleusercontent.com/d/${idMatch[1]}=w1000`); tries.push(`https://drive.google.com/thumbnail?id=${idMatch[1]}&sz=w1000`) }
       tries.push(url)
       for(const u of tries){
         try{
