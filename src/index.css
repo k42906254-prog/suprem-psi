@@ -96,3 +96,59 @@
   .stats{grid-template-columns:repeat(3,1fr);gap:8px}
   .stat b{font-size:24px}
 }
+
+/* ===== v16-12-D5-7: รายการเครื่องบนมือถือเป็นบัตรรายเครื่อง แบบตามภาพ (อ้าง D5-4) ===== */
+@media (max-width:640px){
+  .card:has(table.machine-form){background:transparent;box-shadow:none;padding:0}
+  .tablewrap{overflow:visible}
+  table.machine-form{border-collapse:separate;border-spacing:0;width:100%}
+  table.machine-form thead{display:none}
+  table.machine-form tbody{display:block}
+  table.machine-form tr{display:grid;grid-template-columns:1fr 1fr;column-gap:0;background:#fff;border:1px solid #e7e2d6;border-radius:20px;padding:20px 18px 6px;margin:0 0 16px;box-shadow:0 2px 10px rgba(15,23,42,.05)}
+  table.machine-form td{display:flex;flex-direction:column;gap:7px;grid-column:1/-1;min-width:0;padding:0;border:0;margin:0 0 16px;font-size:16px}
+  table.machine-form td::before{content:attr(data-label);font-size:14px;font-weight:600;color:#5b6572;line-height:1.4}
+  table.machine-form td[data-label=""]::before{display:none}
+  table.machine-form td input,table.machine-form td select{width:100%;min-height:56px;padding:13px 16px;border:1px solid #ddd6c4;border-radius:14px;background:#fffefa;font-size:17px;color:#17202a}
+  table.machine-form td input:focus,table.machine-form td select:focus{outline:none;border-color:#0f766e;box-shadow:0 0 0 3px rgba(15,118,110,.16)}
+  table.machine-form td .btn{min-height:48px}
+  table.machine-form td[data-label="รูป *"] .btn{width:100%;display:block;text-align:center}
+  table.machine-form td[data-label=""] .btn{width:100%}
+  /* เบอร์เครื่องตัวใหญ่บนสุด ป้ายอยู่ใต้ แบบในภาพ (เฉพาะตอนล็อคจาก QR) */
+  table.cooling-form td:first-child,table.pump-form td:first-child{flex-direction:column-reverse;gap:2px;margin-bottom:18px}
+  table.cooling-form td:first-child select:disabled,table.pump-form td:first-child select:disabled{border:0;background:transparent;box-shadow:none;padding:0;min-height:0;font-size:34px;font-weight:800;color:#17202a;appearance:none;-webkit-appearance:none;opacity:1}
+  table.cooling-form td:first-child select:not(:disabled),table.pump-form td:first-child select:not(:disabled){font-size:22px;font-weight:800}
+  /* ปั๊ม/พัดลม/CDP: เรียง รุ่น -> KW -> สถานที่ แบบในภาพ (ข้อมูลเดิม แค่สลับตำแหน่งโชว์) */
+  table.pump-form td{order:10}
+  table.pump-form td:nth-child(1){order:1}
+  table.pump-form td:nth-child(2){order:2}
+  table.pump-form td:nth-child(4){order:3}
+  table.pump-form td:nth-child(3){order:4}
+  table.pump-form td:nth-child(5){order:5}
+  table.pump-form td:nth-child(6){order:6}
+  table.pump-form td:nth-child(7){order:7}
+  table.pump-form td:nth-child(8){order:8}
+  table.pump-form td:nth-child(9){order:9}
+  table.pump-form td[data-label="สถานที่"]::before{content:'📍 สถานที่'}
+  /* แผงสีครีม VOLT / ชุดคอนโทรล / กระแส / ความร้อน+สั่น แบบในภาพ */
+  table.pump-form td[data-label="VOLT R/S/T"],table.pump-form td[data-label="ชุดคอนโทรล *"],table.pump-form td[data-label="กระแส R/S/T"],table.pump-form td[data-label="ความร้อน *"],table.pump-form td[data-label="สั่นสะเทือน *"],table.pump-form td[data-label="เกจวัดแรงลม (psi) *"],table.pump-form td[data-label="สายพาน *"],table.pump-form td[data-label="เสียงลูกปืน *"]{background:#f8f4ea;padding:12px 14px;margin:0}
+  table.pump-form td[data-label="VOLT R/S/T"]{border-radius:18px 18px 0 0;padding-top:16px}
+  table.pump-form td[data-label="VOLT R/S/T"]::before{content:'⚡ VOLT';color:#0f766e;font-weight:800;letter-spacing:.04em}
+  table.pump-form td[data-label="ชุดคอนโทรล *"]::before{content:'ชุดคอนโทรล'}
+  table.pump-form td[data-label="กระแส R/S/T"]::before{content:'∿ กระแส (A)';color:#0f766e;font-weight:800}
+  table.pump-form td[data-label="VOLT R/S/T"]>div,table.pump-form td[data-label="กระแส R/S/T"]>div{display:grid!important;grid-template-columns:repeat(3,1fr);gap:12px!important}
+  table.pump-form td[data-label="VOLT R/S/T"] input,table.pump-form td[data-label="กระแส R/S/T"] input{width:100%!important;text-align:center}
+  table.pump-form td[data-label="VOLT R/S/T"] input::placeholder,table.pump-form td[data-label="กระแส R/S/T"] input::placeholder{color:#5b6572;font-weight:700}
+  table.pump-form td[data-label="ความร้อน *"]{grid-column:1/2;padding-right:6px;border-radius:0 0 0 18px;padding-bottom:16px}
+  table.pump-form td[data-label="ความร้อน *"]::before{content:'ความร้อน'}
+  table.pump-form td[data-label="สั่นสะเทือน *"]{grid-column:2/3;padding-left:6px;border-radius:0 0 18px 0;padding-bottom:16px}
+  table.pump-form td[data-label="สั่นสะเทือน *"]::before{content:'สั่นสะเทือน'}
+  table.pump-form tr:has(>td[data-label="เกจวัดแรงลม (psi) *"]) td[data-label="ความร้อน *"],table.pump-form tr:has(>td[data-label="เกจวัดแรงลม (psi) *"]) td[data-label="สั่นสะเทือน *"],table.pump-form tr:has(>td[data-label="สายพาน *"]) td[data-label="ความร้อน *"],table.pump-form tr:has(>td[data-label="สายพาน *"]) td[data-label="สั่นสะเทือน *"]{border-radius:0;padding-bottom:12px}
+  table.pump-form td[data-label="เกจวัดแรงลม (psi) *"]{border-radius:0 0 18px 18px;padding-bottom:16px}
+  table.pump-form td[data-label="สายพาน *"]{grid-column:1/2;padding-right:6px;border-radius:0 0 0 18px;padding-bottom:16px}
+  table.pump-form td[data-label="เสียงลูกปืน *"]{grid-column:2/3;padding-left:6px;border-radius:0 0 18px 0;padding-bottom:16px}
+  table.pump-form td[data-label="หมายเหตุ"]{margin-top:16px}
+  /* ถังดับเพลิง/FHC */
+  table.fire-form td[data-label="Code *"] select{font-size:20px;font-weight:800}
+  table.fire-form td[data-label="LOCATION"]{grid-column:1/2;padding-right:6px}
+  table.fire-form td[data-label="Room"]{grid-column:2/3;padding-left:6px}
+}

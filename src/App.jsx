@@ -72,7 +72,7 @@ const uid = () => Math.random().toString(36).slice(2,10)
 const OK = ['ปกติ','ไม่มี','อัดจาระบีเพิ่ม']
 
 // ---------- 1. ระบบ 1-8 ----------
-const APP_VERSION = 'v16-12-D5-6'
+const APP_VERSION = 'v16-12-D5-7'
 const SYSTEMS = [
   {key:'air', no:'1', name:'Cooling Tower', kind:'cooling', desc:'แบบฟอร์ม Liang Chi'},
   {key:'cold', no:'2', name:'COLD WATER PUMP', kind:'pump', desc:'ปั๊มน้ำเย็น'},
@@ -1380,7 +1380,7 @@ export default function App(){
     {sys.kind==='cooling' && <div className="card">
       <p className="small" style={{background:'#fefce8',padding:'8px',borderRadius:8}}>กฎรูป: 1 เครื่อง = 1 รูป ห้ามใช้รูปเดียวกันซ้ำ</p>
       <h3>รายการเครื่อง Cooling Tower CT-01 ถึง CT-07 {highlightMachine && <span style={{background:'#fef08a', padding:'2px 8px', borderRadius:999, fontSize:12}}>มาจาก QR: {highlightMachine}</span>}</h3>
-      <div className="tablewrap"><table className="machine-form"><thead><tr><th>เบอร์เครื่อง *</th><th>รุ่น</th><th>สถานที่</th><th>รูป *</th><th>หมายเหตุ</th><th></th></tr></thead>
+      <div className="tablewrap"><table className="machine-form cooling-form"><thead><tr><th>เบอร์เครื่อง *</th><th>รุ่น</th><th>สถานที่</th><th>รูป *</th><th>หมายเหตุ</th><th></th></tr></thead>
       <tbody>{coolingRows.map((r,idx)=><tr key={r.id||idx} style={r.machineNo && r.machineNo===highlightMachine ? {background:'#fefce8', outline:'2px solid #eab308'} : {}}>
         <td data-label="เบอร์เครื่อง *"><select disabled={!!highlightMachine} title={highlightMachine ? `ล็อคจาก QR: ${highlightMachine} แก้ไขไม่ได้` : ''} value={r.machineNo||''} onChange={e=>{ const v=e.target.value; const pre=COOLING_PRESETS.find(p=>p.machineNo===v); setCoolingRows(prev=>prev.map((x,i)=>i===idx?{...x, machineNo:v, model:pre?.model||x.model||'Liang Chi', location:pre?.location||x.location||'ชั้น6'}:x)) }}><option value="">-- เลือก --</option>{COOLING_PRESETS.map(p=><option key={p.machineNo} value={p.machineNo}>{p.machineNo}</option>)}</select></td>
         <td data-label="รุ่น"><input value={r.model||''} onChange={e=>setCoolingRows(prev=>prev.map((x,i)=>i===idx?{...x,model:e.target.value}:x))} /></td>
@@ -1397,7 +1397,7 @@ export default function App(){
 
     {(sys.kind==='pump'||sys.kind==='fan') && <div className="card">
       <p className="small" style={{background:'#fefce8',padding:'8px',borderRadius:8}}>กฎรูป: 1 เครื่อง = 1 รูป ห้ามใช้รูปเดียวกันซ้ำ</p><h3>รายการเครื่อง {highlightMachine && <span style={{background:'#fef08a', padding:'2px 8px', borderRadius:999, fontSize:12}}>มาจาก QR: {highlightMachine}</span>}</h3>
-      <div className="tablewrap"><table className="machine-form"><thead><tr><th>เบอร์เครื่อง *</th><th>รุ่น</th><th>สถานที่</th><th>KW</th><th>VOLT R/S/T</th><th>ชุดคอนโทรล *</th><th>กระแส R/S/T</th><th>ความร้อน *</th><th>สั่นสะเทือน *</th>{systemKey==='booster' && <th>เกจวัดแรงลม (psi) *</th>}{sys.kind==='fan'&&<><th>สายพาน *</th><th>เสียงลูกปืน *</th></>}<th>หมายเหตุ</th><th>รูป *</th><th></th></tr></thead>
+      <div className="tablewrap"><table className="machine-form pump-form"><thead><tr><th>เบอร์เครื่อง *</th><th>รุ่น</th><th>สถานที่</th><th>KW</th><th>VOLT R/S/T</th><th>ชุดคอนโทรล *</th><th>กระแส R/S/T</th><th>ความร้อน *</th><th>สั่นสะเทือน *</th>{systemKey==='booster' && <th>เกจวัดแรงลม (psi) *</th>}{sys.kind==='fan'&&<><th>สายพาน *</th><th>เสียงลูกปืน *</th></>}<th>หมายเหตุ</th><th>รูป *</th><th></th></tr></thead>
       <tbody>{pumpRows.map((r,idx)=><tr key={r.id||idx} style={r.machineNo && r.machineNo===highlightMachine ? {background:'#fefce8', outline:'2px solid #eab308'} : {}}>
         <td data-label="เบอร์เครื่อง *"><select disabled={!!highlightMachine} title={highlightMachine ? `ล็อคจาก QR: ${highlightMachine} แก้ไขไม่ได้` : ''} value={r.machineNo||''} onChange={e=>{ const v=e.target.value; const pre=(PUMP_PRESETS[systemKey]||[]).find(p=>p.machineNo===v); setPumpRows(prev=>prev.map((x,i)=>i===idx?{...x, machineNo:v, model:pre?.model||x.model||'', location:pre?.location||x.location||'', kw:x.kw||pre?.kw||''}:x)) }}><option value="">-- เลือก --</option>{(PUMP_PRESETS[systemKey]||[]).map(p=><option key={p.machineNo} value={p.machineNo}>{p.machineNo}</option>)}</select>{r.machineNo==='__custom' && <input placeholder="กรอกเบอร์เอง" onChange={e=>setPumpRows(prev=>prev.map((x,i)=>i===idx?{...x, machineNo:e.target.value}:x))} />}</td>
         <td data-label="รุ่น"><input value={r.model||''} onChange={e=>setPumpRows(prev=>prev.map((x,i)=>i===idx?{...x,model:e.target.value}:x))} /></td>
@@ -1418,7 +1418,7 @@ export default function App(){
 
     {sys.kind==='fire' && <div className="card">
       <p className="small" style={{background:'#fefce8',padding:'8px',borderRadius:8}}>กฎรูป: 1 จุด = 1 รูป ห้ามใช้รูปเดียวกันซ้ำ</p><h3>ตารางตรวจ 98 จุด {highlightMachine && <span style={{background:'#fee2e2',padding:'2px 8px',borderRadius:999,fontSize:12}}>🔒 Code {highlightMachine} ล็อคจาก QR แก้ไขไม่ได้</span>} {highlightMachine && <span style={{background:'#fef08a', padding:'2px 8px', borderRadius:999, fontSize:12}}>มาจาก QR: {highlightMachine}</span>}</h3>
-      <div className="tablewrap"><table className="machine-form"><thead><tr><th>No.</th><th>Description</th><th>Code *</th><th>LOCATION</th><th>Room</th><th>เกจแรงดัน/น้ำหนัก *</th><th>สายฉีด *</th><th>สิ่งกีดขวาง *</th><th>หมายเหตุ</th><th>รูป *</th><th></th></tr></thead>
+      <div className="tablewrap"><table className="machine-form fire-form"><thead><tr><th>No.</th><th>Description</th><th>Code *</th><th>LOCATION</th><th>Room</th><th>เกจแรงดัน/น้ำหนัก *</th><th>สายฉีด *</th><th>สิ่งกีดขวาง *</th><th>หมายเหตุ</th><th>รูป *</th><th></th></tr></thead>
       <tbody>{fireRows.map((r,idx)=><tr key={r.id||idx} style={r.code && r.code===highlightMachine ? {background:'#fefce8', outline:'2px solid #eab308'} : {}}><td data-label="No.">{idx+1}</td><td data-label="Description"><input value={r.description||''} onChange={e=>setFireRows(prev=>prev.map((x,i)=>i===idx?{...x,description:e.target.value}:x))} /></td>
         <td data-label="Code *"><select disabled={!!highlightMachine} title={highlightMachine ? `ล็อคจาก QR: ${highlightMachine} แก้ไขไม่ได้` : ''} style={{width:'100%',padding:8,borderRadius:8,border:'1px solid #e2e8f0',background:highlightMachine?'#f1f5f9':'#fff'}} value={r.code||''} onChange={e=>{ const v=e.target.value; const pre=FIRE_PRESETS.find(p=>p.code===v); setFireRows(prev=>prev.map((x,i)=>i===idx?{...x, code:v, description:pre?.description||x.description||'', location:pre?.location||x.location||'', room:pre?.room||x.room||'', no:pre?.no||x.no}:x)) }}><option value="">-- เลือก --</option>{FIRE_PRESETS.map(p=><option key={p.code} value={p.code}>{p.code} - {p.description}</option>)}</select></td>
         <td data-label="LOCATION"><input value={r.location||''} onChange={e=>setFireRows(prev=>prev.map((x,i)=>i===idx?{...x,location:e.target.value}:x))} /></td><td data-label="Room"><input value={r.room||''} onChange={e=>setFireRows(prev=>prev.map((x,i)=>i===idx?{...x,room:e.target.value}:x))} /></td>
